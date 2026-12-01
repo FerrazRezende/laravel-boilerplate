@@ -372,5 +372,7 @@
     "The last active admin cannot be deactivated or deleted.": "The last active admin cannot be deactivated or deleted.",
     "Previous": "Previous",
     "Next": "Next",
-    "Page :current of :last": "Page :current of :last"
+    "Page :current of :last": "Page :current of :last",
+    "Welcome, :name!": "Welcome, :name!",
+    "Close": "Close"
 }

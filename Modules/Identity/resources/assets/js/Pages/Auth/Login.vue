@@ -91,7 +91,7 @@ const { isDark, toggleDark } = useDarkMode();
                                 v-model="form.password"
                                 required
                                 autocomplete="current-password"
-                                placeholder="••••••••"
+                                :placeholder="__('Password')"
                             />
                             <p v-if="form.errors.password" class="text-sm text-destructive">
                                 {{ form.errors.password }}

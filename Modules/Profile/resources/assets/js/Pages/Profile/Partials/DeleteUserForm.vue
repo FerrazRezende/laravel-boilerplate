@@ -10,6 +10,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { useForm } from '@inertiajs/vue3';
+import { __ } from '@/composables/useLang';
 import { nextTick, ref } from 'vue';
 
 const confirmingUserDeletion = ref(false);
@@ -73,7 +74,7 @@ const closeModal = () => {
                         ref="passwordInput"
                         v-model="form.password"
                         type="password"
-                        placeholder="Password"
+                        :placeholder="__('Password')"
                         @keyup.enter="deleteUser"
                     />
 

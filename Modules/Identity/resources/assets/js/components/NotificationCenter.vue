@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { useHttp } from '@inertiajs/vue3';
+import { __, transChoice } from '@/composables/useLang';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -74,12 +75,12 @@ const formatTime = (dateString: string): string => {
     const hours = Math.floor(diff / 3600000);
     const days = Math.floor(diff / 86400000);
 
-    if (minutes < 1) return 'Agora';
-    if (minutes < 60) return `${minutes}m atras`;
-    if (hours < 24) return `${hours}h atras`;
-    if (days < 7) return `${days}d atras`;
+    if (minutes < 1) return __('Just now');
+    if (minutes < 60) return transChoice(':count minute ago | :count minutes ago', minutes, { count: minutes });
+    if (hours < 24) return transChoice(':count hour ago | :count hours ago', hours, { count: hours });
+    if (days < 7) return transChoice(':count day ago | :count days ago', days, { count: days });
 
-    return date.toLocaleDateString('pt-BR');
+    return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 };
 
 onMounted(() => {

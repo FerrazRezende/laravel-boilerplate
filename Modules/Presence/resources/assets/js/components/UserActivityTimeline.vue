@@ -14,7 +14,7 @@ import {
   FileText,
 } from '@lucide/vue';
 import type { UserActivity, UserActivityType } from '../types/user-status';
-import { __ } from '@/utils/lang';
+import { __, transChoice } from '@/composables/useLang';
 
 interface Props {
   userId?: string;
@@ -59,31 +59,31 @@ const formatRelativeTime = (dateString: string): string => {
 
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) {
-    return __(':count minute ago | :count minutes ago', { count: minutes });
+    return transChoice(':count minute ago | :count minutes ago', minutes, { count: minutes });
   }
 
   const hours = Math.floor(minutes / 60);
   if (hours < 24) {
-    return __(':count hour ago | :count hours ago', { count: hours });
+    return transChoice(':count hour ago | :count hours ago', hours, { count: hours });
   }
 
   const days = Math.floor(hours / 24);
   if (days < 7) {
-    return __(':count day ago | :count days ago', { count: days });
+    return transChoice(':count day ago | :count days ago', days, { count: days });
   }
 
   const weeks = Math.floor(days / 7);
   if (weeks < 4) {
-    return __(':count week ago | :count weeks ago', { count: weeks });
+    return transChoice(':count week ago | :count weeks ago', weeks, { count: weeks });
   }
 
   const months = Math.floor(days / 30);
   if (months < 12) {
-    return __(':count month ago | :count months ago', { count: months });
+    return transChoice(':count month ago | :count months ago', months, { count: months });
   }
 
   const years = Math.floor(days / 365);
-  return __(':count year ago | :count years ago', { count: years });
+  return transChoice(':count year ago | :count years ago', years, { count: years });
 };
 
 const getActivityLabel = (activity: UserActivity): string => {
@@ -101,8 +101,8 @@ const getActivityLabel = (activity: UserActivity): string => {
   }
 
   if (activity.activity_type === 'status_changed' && activity.from_status && activity.to_status) {
-    const fromLabel = __(activity.from_status);
-    const toLabel = __(activity.to_status);
+    const fromLabel = __('user_status.' + activity.from_status);
+    const toLabel = __('user_status.' + activity.to_status);
     return `${baseLabel}: ${fromLabel} \u2192 ${toLabel}`;
   }
 
