@@ -101,6 +101,23 @@ compilados, e roda como `www-data`. O `.env` fica de fora pelo
 orquestrador. Depois de subir, rode `php artisan migrate --force` e, para
 criar o primeiro admin, use o tinker: o `UserSeeder` não roda em produção.
 
+## Atualizando um banco que já existia (Postgres 16 para 19)
+
+A imagem do Postgres a partir da 18 guarda os dados em `/var/lib/postgresql`
+(um subdiretório por versão), não mais em `/var/lib/postgresql/data`. Um
+volume criado na 16 não é lido pela 19, e os dados não migram sozinhos. Para
+quem já tem um volume:
+
+```bash
+docker compose exec -T postgres pg_dumpall -U "$DB_USERNAME" > dump.sql   # ainda na imagem antiga
+docker compose down
+docker volume rm <projeto>_postgres_data
+docker compose up -d postgres                                               # já na imagem nova
+docker compose exec -T postgres psql -U "$DB_USERNAME" -d postgres < dump.sql
+```
+
+Clone novo não precisa de nada disso.
+
 ## Testes
 
 ```bash
