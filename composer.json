@@ -11,7 +11,7 @@
         "laravel/ai": "^0.11.2",
         "laravel/framework": "^13.0",
         "laravel/horizon": "^5.30",
-        "laravel/octane": "^2.19",
+        "laravel/octane": "^2.23",
         "laravel/pennant": "^1.23",
         "laravel/reverb": "^1.10",
         "laravel/sanctum": "^4.0",
