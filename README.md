@@ -84,8 +84,16 @@ O `docker compose` usa o estágio `dev` do `Dockerfile`, com Composer e Node
 dentro e o projeto montado por cima. Para deploy, o estágio final é outro:
 
 ```bash
-docker build -t meu-app .   # estágio production
+docker build -t meu-app \
+  --build-arg VITE_APP_NAME="Meu App" \
+  --build-arg VITE_REVERB_APP_KEY=<chave> \
+  --build-arg VITE_REVERB_HOST=ws.meuapp.com \
+  --build-arg VITE_REVERB_PORT=443 \
+  --build-arg VITE_REVERB_SCHEME=https .   # estágio production
 ```
+
+As `VITE_*` entram no bundle na hora do build (o `.env` não está no contexto),
+então a chave e o endereço do Reverb têm de ser passados como `--build-arg`.
 
 Ele leva só o código, o `vendor` sem pacotes de dev e os assets já
 compilados, e roda como `www-data`. O `.env` fica de fora pelo

@@ -123,6 +123,19 @@ WORKDIR /var/www/html
 
 COPY --from=vendor /var/www/html /var/www/html
 
+# Vite inlines VITE_* at build time and .dockerignore keeps .env out of the
+# context, so without these the bundle ships with the Echo fallbacks.
+ARG VITE_APP_NAME
+ARG VITE_REVERB_APP_KEY
+ARG VITE_REVERB_HOST
+ARG VITE_REVERB_PORT
+ARG VITE_REVERB_SCHEME
+ENV VITE_APP_NAME=$VITE_APP_NAME \
+    VITE_REVERB_APP_KEY=$VITE_REVERB_APP_KEY \
+    VITE_REVERB_HOST=$VITE_REVERB_HOST \
+    VITE_REVERB_PORT=$VITE_REVERB_PORT \
+    VITE_REVERB_SCHEME=$VITE_REVERB_SCHEME
+
 RUN npm ci --no-audit --no-fund && npm run build
 
 # ---------------------------------------------------------------------------
