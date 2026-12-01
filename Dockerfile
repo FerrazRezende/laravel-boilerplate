@@ -74,7 +74,7 @@ FROM base AS dev
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 # Install Node.js & NPM
-RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
+RUN curl -fsSL https://deb.nodesource.com/setup_26.x | bash - \
     && apt-get install -y nodejs \
     && rm -rf /var/lib/apt/lists/*
 
@@ -117,7 +117,7 @@ RUN composer install \
 
 # resources/js imports Ziggy straight out of vendor/, so the build needs the
 # Composer stage's tree, not just the JavaScript sources.
-FROM node:20-bookworm-slim AS assets
+FROM node:26-bookworm-slim AS assets
 
 WORKDIR /var/www/html
 

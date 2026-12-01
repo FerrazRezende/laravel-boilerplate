@@ -627,7 +627,7 @@ JS);
     file_put_contents($entry, $contents);
 }
 
-replaceOrFail('vite.config.js', "\n            '@modules': path.resolve(__dirname, './Modules'),", '');
+replaceOrFail('vite.config.js', "\n            '@modules': path.resolve(import.meta.dirname, './Modules'),", '');
 
 replaceOrFail('phpunit.xml', "\n            <directory>Modules/*/tests/Unit</directory>", '');
 replaceOrFail('phpunit.xml', "\n            <directory>Modules/*/tests/Feature</directory>", '');
