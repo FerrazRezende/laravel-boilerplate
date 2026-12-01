@@ -189,8 +189,9 @@ const currentRoleId = computed(() => {
     return userRoles.length > 0 ? userRoles[0].id : null;
 });
 
-// Use "none" for "no role" selection
-const selectedRoleId = ref<number | string>(currentRoleId.value ?? 'none');
+// Use "none" for "no role" selection; strings keep the Select's initial
+// value equal to the option values, which are rendered as strings.
+const selectedRoleId = ref<string>(currentRoleId.value !== null ? String(currentRoleId.value) : 'none');
 
 // Direct permissions (not from role)
 const directPermissions = props.user.direct_permissions ?? [];
@@ -321,7 +322,7 @@ const togglePermission = (permId: number): void => {
 const updateRole = (): void => {
     router.put(
         route('system.users.role.update', props.user.id),
-        { role_id: selectedRoleId.value === 'none' ? null : selectedRoleId.value },
+        { role_id: selectedRoleId.value === 'none' ? null : Number(selectedRoleId.value) },
         {
             onSuccess: () => {
                 toast.success(__('Role updated successfully'));
@@ -515,14 +516,14 @@ const userInitials = computed(() => {
                                             <SelectItem
                                                 v-for="role in allRoles ?? []"
                                                 :key="role.id"
-                                                :value="role.id"
+                                                :value="String(role.id)"
                                             >
                                                 {{ role.name }}
                                             </SelectItem>
                                         </SelectContent>
                                     </Select>
                                     <Button
-                                        :disabled="selectedRoleId === (currentRoleId ?? 'none')"
+                                        :disabled="selectedRoleId === (currentRoleId !== null ? String(currentRoleId) : 'none')"
                                         @click="updateRole"
                                     >
                                         <ShieldCheck class="w-4 h-4 mr-2" />

@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/dialog';
 import { Plus, Pencil, Trash2, Search, Info } from '@lucide/vue';
 import { useToast } from 'vue-toastification';
+import Pagination from '@/components/Pagination.vue';
 
 interface Permission {
     id: number;
@@ -43,9 +44,16 @@ interface Role {
     updated_at: string;
 }
 
+interface RolesPagination {
+    links: { url: string | null; label: string; active: boolean }[];
+    current_page: number;
+    last_page: number;
+}
+
 interface Props {
     permissions: Permission[];
     roles: Role[];
+    rolesPagination: RolesPagination;
     can: { manageRoles: boolean };
 }
 
@@ -223,6 +231,12 @@ const pageTitle = computed(() => __('Permissions'));
                         </TableBody>
                     </Table>
                 </div>
+
+                <Pagination
+                    :links="rolesPagination.links"
+                    :current-page="rolesPagination.current_page"
+                    :last-page="rolesPagination.last_page"
+                />
             </div>
 
             <!-- Permissions Reference Section -->

@@ -40,6 +40,7 @@ import {
     Copy,
 } from '@lucide/vue';
 import axios from 'axios';
+import Pagination from '@/components/Pagination.vue';
 import UserAvatarWithStatus from '@modules/Presence/resources/assets/js/components/UserAvatarWithStatus.vue';
 import { useEchoChannels } from '@modules/Presence/resources/assets/js/composables/useEchoChannels';
 import { onlineUserIds } from '@modules/Presence/resources/assets/js/composables/useOnlinePresence';
@@ -64,8 +65,15 @@ interface User {
     status?: UserStatus;
 }
 
+interface PaginatedUsers {
+    data: User[];
+    links: { url: string | null; label: string; active: boolean }[];
+    current_page: number;
+    last_page: number;
+}
+
 interface Props {
-    users?: User[];
+    users?: PaginatedUsers;
     allRoles?: Role[];
     filters?: { search: string | null };
     can: { create: boolean; update: boolean; delete: boolean; assignAccess: boolean };
@@ -85,13 +93,14 @@ const selectedUserName = ref('');
 const userStatuses = ref<Record<string, UserStatus>>({});
 
 // Initialize statuses from props
-if (props.users) {
-    props.users.forEach(user => {
-        if (user.status) {
-            userStatuses.value[user.id] = user.status;
-        }
-    });
-}
+props.users?.data.forEach(user => {
+    if (user.status) {
+        userStatuses.value[user.id] = user.status;
+    }
+});
+
+const findUser = (userId: number): User | undefined =>
+    props.users?.data.find(user => user.id === userId);
 
 // WebSocket connection for real-time status updates
 const { connect, listenToPresenceChannel } = useEchoChannels();
@@ -178,7 +187,7 @@ const createUser = (): void => {
 };
 
 const impersonate = (userId: number): void => {
-    const user = props.users?.find(u => u.id === userId);
+    const user = findUser(userId);
     if (user) {
         selectedUserName.value = user.name;
         selectedUserId.value = userId;
@@ -196,7 +205,7 @@ const confirmImpersonate = (): void => {
 };
 
 const deactivateUser = (userId: number): void => {
-    const user = props.users?.find(u => u.id === userId);
+    const user = findUser(userId);
     if (user) {
         selectedUserName.value = user.name;
         selectedUserId.value = userId;
@@ -301,7 +310,7 @@ const getUserStatus = (userId: number): UserStatus => {
                 </TableHeader>
                 <TableBody>
                     <TableRow
-                        v-for="user in (users ?? [])"
+                        v-for="user in (users?.data ?? [])"
                         :key="user.id"
                     >
                         <TableCell>
@@ -413,6 +422,13 @@ const getUserStatus = (userId: number): UserStatus => {
                 </TableBody>
             </Table>
             </div>
+
+            <Pagination
+                v-if="users"
+                :links="users.links"
+                :current-page="users.current_page"
+                :last-page="users.last_page"
+            />
         </div>
 
         <!-- Create User Dialog -->

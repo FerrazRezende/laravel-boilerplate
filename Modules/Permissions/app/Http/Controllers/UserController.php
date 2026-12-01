@@ -44,7 +44,7 @@ class UserController extends Controller
         }
 
         return Inertia::render('Users/Index', [
-            'users' => SystemUserResource::collection($users)->toArray($request),
+            'users' => SystemUserResource::collection($users)->response()->getData(true),
             'allRoles' => Role::orderBy('name')->get(['id', 'name']),
             'filters' => ['search' => $search],
             'can' => [

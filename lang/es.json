@@ -369,5 +369,8 @@
     "Go to dashboard": "Ir al panel",
     "internal Laravel starter kit": "kit de inicio interno en Laravel",
     "Sign out": "Cerrar sesión",
-    "The last active admin cannot be deactivated or deleted.": "El último administrador activo no puede ser desactivado ni eliminado."
+    "The last active admin cannot be deactivated or deleted.": "El último administrador activo no puede ser desactivado ni eliminado.",
+    "Previous": "Anterior",
+    "Next": "Siguiente",
+    "Page :current of :last": "Página :current de :last"
 }
