@@ -46,6 +46,7 @@ const form = ref({
     permission_ids: props.role?.permissions?.map((p) => p.id) ?? [],
 });
 const isSaving = ref(false);
+const errors = ref<Record<string, string>>({});
 
 // Accordion state - all categories open by default
 const openCategories = ref<string[]>(
@@ -133,6 +134,7 @@ const isSomeSelectedInCategory = (category: string): boolean => {
 
 const submit = (): void => {
     isSaving.value = true;
+    errors.value = {};
 
     if (isEditing.value) {
         router.put(
@@ -145,8 +147,9 @@ const submit = (): void => {
                 onSuccess: () => {
                     toast.success(__('Role updated successfully'));
                 },
-                onError: (errors) => {
-                    toast.error(errorMessage(errors, __('Error updating role. Please try again.')));
+                onError: (validationErrors) => {
+                    errors.value = validationErrors;
+                    toast.error(errorMessage(validationErrors, __('Error updating role. Please try again.')));
                 },
                 onFinish: () => {
                     isSaving.value = false;
@@ -164,8 +167,9 @@ const submit = (): void => {
                 onSuccess: () => {
                     toast.success(__('Role created successfully'));
                 },
-                onError: (errors) => {
-                    toast.error(errorMessage(errors, __('Error updating role. Please try again.')));
+                onError: (validationErrors) => {
+                    errors.value = validationErrors;
+                    toast.error(errorMessage(validationErrors, __('Error updating role. Please try again.')));
                 },
                 onFinish: () => {
                     isSaving.value = false;
@@ -291,6 +295,7 @@ const submit = (): void => {
                                     :placeholder="__('ex: Developer, Manager, Admin')"
                                     :disabled="isSaving"
                                 />
+                                <p v-if="errors.name" class="text-sm text-destructive">{{ errors.name }}</p>
                             </div>
 
                             <!-- Summary of selected permissions -->

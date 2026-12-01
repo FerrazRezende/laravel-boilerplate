@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { Head, router } from '@inertiajs/vue3';
+import { Head, router, usePoll } from '@inertiajs/vue3';
 import { Activity, ExternalLink, Play } from '@lucide/vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Badge } from '@/components/ui/badge';
@@ -36,27 +36,20 @@ const running = computed(() => Array.from(jobs.values()).sort((a, b) => b.starte
 const demoQueue = ref(props.defaultQueue ?? props.queues[0]?.name ?? '');
 
 let stopWatching: (() => void) | null = null;
-let poll: ReturnType<typeof setInterval> | null = null;
+
+// Worker and queue-depth counts have no event behind them — they are read
+// from Redis and Horizon on request — so this is the one thing on the screen
+// that polls. usePoll owns the timer and pauses while a navigation is in
+// flight, instead of a reload cancelling the visit the user just started.
+usePoll(5000, { only: ['queues'], preserveState: true, preserveScroll: true });
 
 onMounted(() => {
     seedJobs(props.jobs);
     stopWatching = watchAdminJobs();
-
-    // Worker and queue-depth counts have no event behind them — they are read
-    // from Redis and Horizon on request — so this is the one thing on the
-    // screen that polls. `only` keeps it to the queue props, and preserveState
-    // keeps the websocket subscription from being torn down every five seconds.
-    poll = setInterval(() => {
-        router.reload({ only: ['queues'], preserveState: true, preserveScroll: true });
-    }, 5000);
 });
 
 onUnmounted(() => {
     stopWatching?.();
-
-    if (poll) {
-        clearInterval(poll);
-    }
 });
 
 const startedAt = (job: JobProgress) => new Date(job.started_at).toLocaleTimeString();

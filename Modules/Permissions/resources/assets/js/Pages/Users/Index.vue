@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { __ } from '@/composables/useLang';
 import { ref, onMounted, onUnmounted } from 'vue';
 import { useToast } from 'vue-toastification';
@@ -53,7 +53,7 @@ interface Role {
 }
 
 interface User {
-    id: number;
+    id: string;
     name: string;
     email: string;
     avatar?: string;
@@ -88,7 +88,7 @@ const search = ref(props.filters?.search || '');
 const showCreateDialog = ref(false);
 const showImpersonateDialog = ref(false);
 const showDeactivateDialog = ref(false);
-const selectedUserId = ref<number | null>(null);
+const selectedUserId = ref<string | null>(null);
 const selectedUserName = ref('');
 
 // Local reactive status map for real-time updates
@@ -101,7 +101,7 @@ props.users?.data.forEach(user => {
     }
 });
 
-const findUser = (userId: number): User | undefined =>
+const findUser = (userId: string): User | undefined =>
     props.users?.data.find(user => user.id === userId);
 
 // WebSocket connection for real-time status updates
@@ -132,7 +132,7 @@ onUnmounted(() => {
 });
 
 // Form state
-const form = ref({
+const form = useForm({
     name: '',
     email: '',
     role_id: '' as number | string,
@@ -160,26 +160,26 @@ const openCreateDialog = (): void => {
         toast.error(__('It is not possible to create a user without roles, create a role first'));
         return;
     }
-    form.value = { name: '', email: '', role_id: '' };
+    form.reset();
+    form.clearErrors();
     showCreateDialog.value = true;
 };
 
 const createUser = (): void => {
     // Only people who may grant access choose a role; the server rejects the field for everyone else.
-    if (props.can.assignAccess && !form.value.role_id) {
+    if (props.can.assignAccess && !form.role_id) {
         toast.error(__('Select a role for the user'));
         return;
     }
 
-    const payload = {
-        name: form.value.name,
-        email: form.value.email,
-        ...(props.can.assignAccess ? { role_id: Number(form.value.role_id) } : {}),
-    };
-
-    router.post(route('system.users.store'), payload, {
+    form.transform((data) => ({
+        name: data.name,
+        email: data.email,
+        ...(props.can.assignAccess ? { role_id: Number(data.role_id) } : {}),
+    })).post(route('system.users.store'), {
         onSuccess: () => {
             showCreateDialog.value = false;
+            form.reset();
             toast.success(__('User created successfully'));
         },
         onError: (errors) => {
@@ -188,7 +188,7 @@ const createUser = (): void => {
     });
 };
 
-const impersonate = (userId: number): void => {
+const impersonate = (userId: string): void => {
     const user = findUser(userId);
     if (user) {
         selectedUserName.value = user.name;
@@ -212,7 +212,7 @@ const confirmImpersonate = (): void => {
     });
 };
 
-const deactivateUser = (userId: number): void => {
+const deactivateUser = (userId: string): void => {
     const user = findUser(userId);
     if (user) {
         selectedUserName.value = user.name;
@@ -221,7 +221,7 @@ const deactivateUser = (userId: number): void => {
     }
 };
 
-const sendingInvitation = ref<number | null>(null);
+const sendingInvitation = ref<string | null>(null);
 
 const copyInvitation = async (user: User, send: boolean): Promise<void> => {
     if (sendingInvitation.value !== null) {
@@ -263,7 +263,7 @@ const confirmDeactivate = (): void => {
  * disconnecting. Only for someone actually connected does their chosen status
  * (online/away/busy) matter.
  */
-const getUserStatus = (userId: number): UserStatus => {
+const getUserStatus = (userId: string): UserStatus => {
     if (!onlineUserIds.has(String(userId))) {
         return 'offline';
     }
@@ -323,7 +323,7 @@ const getUserStatus = (userId: number): UserStatus => {
                     >
                         <TableCell>
                             <UserAvatarWithStatus
-                                :user-id="String(user.id)"
+                                :user-id="user.id"
                                 :user-name="user.name"
                                 :avatar-url="user.avatar"
                                 :status="getUserStatus(user.id)"
@@ -453,10 +453,12 @@ const getUserStatus = (userId: number): UserStatus => {
                     <div class="grid gap-2">
                         <label class="text-sm font-medium">{{ __('Name') }}</label>
                         <Input v-model="form.name" :placeholder="__('User name')" />
+                        <p v-if="form.errors.name" class="text-sm text-destructive">{{ form.errors.name }}</p>
                     </div>
                     <div class="grid gap-2">
                         <label class="text-sm font-medium">{{ __('Email') }}</label>
                         <Input v-model="form.email" type="email" :placeholder="__('email@example.com')" />
+                        <p v-if="form.errors.email" class="text-sm text-destructive">{{ form.errors.email }}</p>
                     </div>
                     <div v-if="can.assignAccess" class="grid gap-2">
                         <label class="text-sm font-medium">{{ __('Role') }} *</label>
@@ -481,7 +483,7 @@ const getUserStatus = (userId: number): UserStatus => {
                     <Button variant="outline" @click="showCreateDialog = false">
                         {{ __('Cancel') }}
                     </Button>
-                    <Button @click="createUser">{{ __('Create User') }}</Button>
+                    <Button :disabled="form.processing" @click="createUser">{{ __('Create User') }}</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

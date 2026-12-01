@@ -115,7 +115,7 @@ const linkUrl = computed(() => {
     return props.link;
   }
   if (props.clickable && props.userId) {
-    return `/system/users/${props.userId}`;
+    return route('system.users.show', props.userId);
   }
   return null;
 });

@@ -20,9 +20,7 @@ export function __(key: string, params?: TranslationParams): string {
 
   // Replace parameters :name → actual value
   if (params) {
-    return translated.replace(/:(\w+)/g, (_match, paramKey) => {
-      return params[paramKey]?.toString() || `:${paramKey}`
-    })
+    return replaceParams(translated, params)
   }
 
   return translated
@@ -46,25 +44,42 @@ export function transChoice(key: string, count: number, params?: TranslationPara
 
   const parts = translated.split('|')
 
-  // Simple pluralization: first part is singular, second is plural
   if (parts.length === 1) {
-    return parts[0]
+    return replaceParams(parts[0], params)
   }
 
-  // Handle count-based pluralization: {0}|{1}|[2,*]
-  const singular = parts[0]
-  const plural = parts[1] || parts[0]
+  // Laravel's explicit ranges win when present: {0}, [2,*], [1,3].
+  for (const part of parts) {
+    const match = part.match(/^\s*(?:\{([^}]+)\}|\[([^\]]+)\])\s*([\s\S]*)$/)
 
-  if (count === 1) {
-    return replaceParams(singular, params)
+    if (match) {
+      const [min, max] = (match[1] ?? match[2]).split(',').map((value) => value.trim())
+      if (countMatches(count, min, max)) {
+        return replaceParams(match[3], params)
+      }
+    }
   }
-  return replaceParams(plural, params)
+
+  // Bare "singular|plural" is the common case.
+  return replaceParams(count === 1 ? parts[0] : (parts[1] ?? parts[0]), params)
+}
+
+function countMatches(count: number, min: string, max?: string): boolean {
+  const from = Number(min)
+
+  if (max === undefined) {
+    return count === from
+  }
+
+  return count >= from && (max === '*' || count <= Number(max))
 }
 
 function replaceParams(text: string, params?: TranslationParams): string {
   if (!params) return text
 
   return text.replace(/:(\w+)/g, (_match, paramKey) => {
-    return params[paramKey]?.toString() || `:${paramKey}`
+    const value = params[paramKey]
+
+    return value === undefined || value === null ? `:${paramKey}` : value.toString()
   })
 }

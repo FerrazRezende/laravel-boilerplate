@@ -1,6 +1,7 @@
 <script setup>
 import { Head, Link } from '@inertiajs/vue3';
 import { ref } from 'vue';
+import { onClickOutside } from '@vueuse/core';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useLang, __ } from '@/composables/useLang';
@@ -30,6 +31,8 @@ defineProps({
 
 const { availableLocales, currentLocale, setLocale } = useLang();
 const showLangMenu = ref(false);
+const langMenu = ref<HTMLElement | null>(null);
+onClickOutside(langMenu, () => (showLangMenu.value = false));
 const { isDark, toggleDark } = useDarkMode();
 
 const installCommand = 'boilerplate new meu-app';
@@ -121,7 +124,7 @@ const features = [
                 </nav>
 
                 <div class="flex items-center gap-1.5">
-                    <div class="relative">
+                    <div ref="langMenu" class="relative">
                         <Button variant="ghost" size="icon" @click="showLangMenu = !showLangMenu" :title="__('Change language')">
                             <Globe class="h-5 w-5" />
                         </Button>
@@ -129,7 +132,6 @@ const features = [
                         <div
                             v-if="showLangMenu"
                             class="absolute right-0 top-full mt-2 w-40 rounded-lg border border-border bg-popover p-1 shadow-lg"
-                            @click.outside="showLangMenu = false"
                         >
                             <button
                                 v-for="lang in availableLocales"

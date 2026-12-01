@@ -55,7 +55,7 @@ interface PaginatedActivities {
 }
 
 interface UserProfile {
-    id: number;
+    id: string;
     name: string;
     email: string;
     avatar?: string;
@@ -643,7 +643,7 @@ const userInitials = computed(() => {
                         </CardHeader>
                         <CardContent>
                             <UserActivityTimeline
-                                :user-id="String(user.id)"
+                                :user-id="user.id"
                                 :activities="activities"
                                 :loading="isLoadingActivities"
                                 :has-more-pages="activitiesCurrentPage < activitiesLastPage"
