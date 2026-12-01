@@ -24,7 +24,7 @@ class Assistant implements Agent, Conversational
 {
     use Promptable;
 
-    /** @param array<int, array{role: string, content: string}> $history */
+    /** @param Message[] $history */
     public function __construct(
         private readonly array $history = [],
         private readonly ?int $maxTokens = null,
@@ -57,9 +57,6 @@ class Assistant implements Agent, Conversational
     /** @return Message[] */
     public function messages(): iterable
     {
-        return array_map(
-            fn (array $message) => new Message($message['role'], $message['content']),
-            $this->history,
-        );
+        return $this->history;
     }
 }

@@ -7,6 +7,8 @@ namespace Modules\Ai\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\RateLimiter;
+use Laravel\Ai\AgentUserInteraction\AgentUserInteraction;
+use Laravel\Ai\Messages\Message;
 use Laravel\Ai\Responses\StreamableAgentResponse;
 use Modules\Ai\Agents\Assistant;
 use Modules\Ai\Http\Requests\ChatRequest;
@@ -22,7 +24,11 @@ class ChatController extends Controller
             return $this->notConfigured();
         }
 
-        return (new Assistant($request->history()))->stream($request->validated('message'));
+        $chat = AgentUserInteraction::chat($request->validated());
+
+        return (new Assistant($chat->history()))
+            ->stream($chat)
+            ->usingProtocol($chat->protocol());
     }
 
     /**
@@ -47,28 +53,31 @@ class ChatController extends Controller
 
         RateLimiter::hit($budget, 86400);
 
+        $chat = AgentUserInteraction::chat($request->validated());
+
         $history = $this->recentHistory(
-            array_slice($request->history(), -6),
+            array_slice($chat->history(), -6),
             (int) config('ai.assistant.public_history_characters', 6000),
         );
 
         return (new Assistant($history, (int) config('ai.assistant.public_max_tokens', 512)))
-            ->stream($request->validated('message'));
+            ->stream($chat)
+            ->usingProtocol($chat->protocol());
     }
 
     /**
      * The newest turns that fit in the character budget. The history arrives
      * from the browser, so its size is the caller's choice unless cut here.
      *
-     * @param  array<int, array{role: string, content: string}>  $history
-     * @return array<int, array{role: string, content: string}>
+     * @param  Message[]  $history
+     * @return Message[]
      */
     private function recentHistory(array $history, int $characters): array
     {
         $kept = [];
 
         foreach (array_reverse($history) as $turn) {
-            $characters -= mb_strlen($turn['content']);
+            $characters -= mb_strlen((string) $turn->content);
 
             if ($characters < 0) {
                 break;
@@ -81,12 +90,21 @@ class ChatController extends Controller
     }
 
     /**
-     * A project created without an API key should say so, not return a 500 from
-     * somewhere inside the provider client.
+     * A project created without credentials should say so, not return a 500
+     * from somewhere inside the provider client. Not every provider is keyed:
+     * Ollama and OpenAI-compatible servers are reached by URL, and Bedrock can
+     * use AWS access keys instead of a bearer token.
      */
     private function configured(): bool
     {
-        return filled(config('ai.providers.'.config('ai.default').'.key'));
+        $provider = config('ai.providers.'.config('ai.default'), []);
+
+        if (filled($provider['key'] ?? null) || filled($provider['access_key_id'] ?? null)) {
+            return true;
+        }
+
+        return in_array($provider['driver'] ?? null, ['ollama', 'openai-compatible'], true)
+            && filled($provider['url'] ?? null);
     }
 
     private function notConfigured(): JsonResponse
