@@ -1,3 +1,5 @@
+name: ${COMPOSE_PROJECT_NAME:-boilerplate}
+
 services:
   app:
     build:
@@ -7,7 +9,6 @@ services:
       args:
         WWW_UID: ${WWW_UID:-1000}
         WWW_GID: ${WWW_GID:-1000}
-    container_name: boilerplate_app
     working_dir: /var/www/html
     volumes:
       - .:/var/www/html
@@ -24,7 +25,6 @@ services:
 
   nginx:
     image: nginx:1.31.10-alpine
-    container_name: boilerplate_nginx
     ports:
       - "${APP_PORT:-80}:80"
     volumes:
@@ -37,7 +37,6 @@ services:
 
   postgres:
     image: postgres:19-alpine
-    container_name: boilerplate_postgres
     environment:
       POSTGRES_DB: ${DB_DATABASE}
       POSTGRES_USER: ${DB_USERNAME}
@@ -56,7 +55,6 @@ services:
 
   pgadmin:
     image: dpage/pgadmin4:9.19
-    container_name: boilerplate_pgadmin
     environment:
       PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL}
       PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD}
@@ -72,7 +70,6 @@ services:
 
   redis:
     image: redis:8.12.0-alpine
-    container_name: boilerplate_redis
     volumes:
       - redis_data:/data
     ports:
@@ -90,7 +87,6 @@ services:
     # stack, but pin the rc tag rather than :latest so a rebuild doesn't
     # silently pick up a breaking rc bump.
     image: rustfs/rustfs:1.0.7
-    container_name: boilerplate_rustfs
     command: ["/data"]
     environment:
       RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY}
@@ -119,7 +115,6 @@ services:
       args:
         WWW_UID: ${WWW_UID:-1000}
         WWW_GID: ${WWW_GID:-1000}
-    container_name: boilerplate_horizon
     user: "${WWW_UID:-1000}:${WWW_GID:-1000}"
     working_dir: /var/www/html
     volumes:
@@ -146,7 +141,6 @@ services:
       args:
         WWW_UID: ${WWW_UID:-1000}
         WWW_GID: ${WWW_GID:-1000}
-    container_name: boilerplate_scheduler
     user: "${WWW_UID:-1000}:${WWW_GID:-1000}"
     working_dir: /var/www/html
     volumes:
@@ -172,7 +166,6 @@ services:
       args:
         WWW_UID: ${WWW_UID:-1000}
         WWW_GID: ${WWW_GID:-1000}
-    container_name: boilerplate_vite
     user: "${WWW_UID:-1000}:${WWW_GID:-1000}"
     working_dir: /var/www/html
     volumes:
@@ -192,7 +185,6 @@ services:
       args:
         WWW_UID: ${WWW_UID:-1000}
         WWW_GID: ${WWW_GID:-1000}
-    container_name: boilerplate_reverb
     user: "${WWW_UID:-1000}:${WWW_GID:-1000}"
     working_dir: /var/www/html
     volumes:
