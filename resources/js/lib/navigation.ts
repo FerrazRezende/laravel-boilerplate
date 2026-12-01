@@ -33,7 +33,7 @@ export const navigation: NavItem[] = [
         active: 'system.features.*',
         label: 'Features',
         icon: Flag,
-        adminOnly: true,
+        permission: 'features.view',
         section: 'System',
     },
     {
@@ -41,14 +41,14 @@ export const navigation: NavItem[] = [
         active: ['system.permissions.*', 'system.roles.*'],
         label: 'Permissions',
         icon: Shield,
-        adminOnly: true,
+        permission: 'roles.view',
     },
     {
         route: 'system.users.index',
         active: 'system.users.*',
         label: 'Users',
         icon: Users,
-        adminOnly: true,
+        permission: 'users.view',
     },
     {
         route: 'system.jobs.index',

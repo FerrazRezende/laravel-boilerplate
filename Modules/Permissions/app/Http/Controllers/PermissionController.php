@@ -6,6 +6,7 @@ namespace Modules\Permissions\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Modules\Permissions\Http\Resources\PermissionResource;
 use Spatie\Permission\Models\Permission;
@@ -18,6 +19,7 @@ class PermissionController extends Controller
      */
     public function index(Request $request)
     {
+        Gate::authorize('viewAny', Role::class);
         $permissions = Permission::orderBy('name')->paginate(50);
         $roles = Role::with('permissions')
             ->withCount('users')
@@ -31,6 +33,7 @@ class PermissionController extends Controller
         return Inertia::render('Permissions/Index', [
             'permissions' => $permissions->items(),
             'roles' => $roles->items(),
+            'can' => ['manageRoles' => $request->user()->can('create', Role::class)],
         ]);
     }
 }

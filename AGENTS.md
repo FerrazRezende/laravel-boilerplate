@@ -59,9 +59,24 @@ Rules that are easy to get wrong:
   `Gate::allows()`. Don't bypass it by querying the role's permissions
   directly. `denied_permissions` and `is_admin` are not mass assignable; set
   them with `forceFill()`.
-- The `/system` panel is gated by the `admin` route middleware on each group,
-  not by checks inside controllers. A new admin route goes inside one of
-  those groups.
+- **Authorisation is server-side, in Policies, and a denial is a 404.** Every
+  `/system` action calls a Policy (`Gate::authorize`, or the FormRequest's
+  `authorize()` so a bad body cannot answer 422 before the check). Policies
+  return `Response::denyAsNotFound()`: a 403 would confirm the record exists.
+  A Policy calls `User::checkPermission()`, never `hasPermissionTo()`.
+  `Gate::before` in `AppServiceProvider` lets `is_admin` through every Policy.
+  Policies live next to their model (`Models` -> `Policies`) so Laravel finds
+  them in both layouts; `Role` is Spatie's, so `AppServiceProvider` registers
+  `RolePolicy` by hand.
+- **Granting access is admin-only.** Assigning roles or direct permissions,
+  creating, editing or deleting roles, and impersonating all return 404 to a
+  non-admin, whatever permissions they hold. A delegate who can edit users
+  could otherwise promote themselves. Those routes sit behind the `admin`
+  middleware or a Policy method that always denies.
+- Reading a screen is delegated with `users.view`, `roles.view` and
+  `features.view`; flipping a flag with `features.edit`. A new admin route
+  needs a Policy call, and `AdminPanelTest` fails if one answers anything but
+  404 to a user with no permissions.
 - `is_admin` bypasses RBAC, but **not** feature flags — except in
   `Modules\FeatureFlags\Services\FeatureFlagService::resolve`,
   which exempts admins from flags deliberately. Expect admins to keep access

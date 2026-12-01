@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace Modules\FeatureFlags\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
+use Modules\FeatureFlags\Models\FeatureSetting;
 
 class UpdateFeatureRequest extends FormRequest
 {
     public function authorize(): bool
     {
+        Gate::authorize('update', FeatureSetting::class);
+
         return true;
     }
 

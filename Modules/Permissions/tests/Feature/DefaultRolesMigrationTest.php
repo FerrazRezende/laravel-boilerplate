@@ -19,8 +19,11 @@ class DefaultRolesMigrationTest extends TestCase
     {
         $this->assertSame(['Full Access', 'Read Only'], Role::orderBy('name')->pluck('name')->all());
         $this->assertTrue(Permission::where('name', 'users.view')->exists());
-        $this->assertSame(4, Role::findByName('Full Access')->permissions()->count());
-        $this->assertSame(['users.view'], Role::findByName('Read Only')->permissions()->pluck('name')->all());
+        $this->assertSame(7, Role::findByName('Full Access')->permissions()->count());
+        $this->assertSame(
+            ['features.view', 'roles.view', 'users.view'],
+            Role::findByName('Read Only')->permissions()->orderBy('name')->pluck('name')->all(),
+        );
     }
 
     public function test_the_dev_seeders_can_run_twice_and_read_only_goes_to_regular_users(): void

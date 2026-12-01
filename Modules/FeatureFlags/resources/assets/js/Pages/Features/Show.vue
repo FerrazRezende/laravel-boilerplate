@@ -64,6 +64,7 @@ interface Props {
     history: HistoryItem[];
     users: User[];
     usersWithAccess: User[];
+    can: { update: boolean };
 }
 
 const props = defineProps<Props>();
@@ -259,7 +260,7 @@ const accessDisplay = computed(() => {
                             <Dialog v-model:open="showActivateDialog">
                                 <DialogTrigger as-child>
                                     <Button
-                                        v-if="!feature.is_active"
+                                        v-if="can.update && !feature.is_active"
                                         variant="default"
                                         class="gap-2"
                                         @click="openActivateDialog"
@@ -376,7 +377,7 @@ const accessDisplay = computed(() => {
                             <Dialog v-model:open="showDeactivateDialog">
                                 <DialogTrigger as-child>
                                     <Button
-                                        v-if="feature.is_active"
+                                        v-if="can.update && feature.is_active"
                                         variant="destructive"
                                         class="gap-2"
                                     >

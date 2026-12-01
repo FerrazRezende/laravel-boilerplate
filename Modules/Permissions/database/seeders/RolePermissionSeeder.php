@@ -27,6 +27,11 @@ class RolePermissionSeeder extends Seeder
             'users.create',
             'users.edit',
             'users.delete',
+            // Roles: reading can be delegated, writing is admin-only (RolePolicy)
+            'roles.view',
+            // Feature flags screen
+            'features.view',
+            'features.edit',
         ];
 
         // Create permissions

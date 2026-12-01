@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace Modules\FeatureFlags\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Modules\FeatureFlags\Enums\RolloutStrategyEnum;
+use Modules\FeatureFlags\Models\FeatureSetting;
 
 class ActivateFeatureRequest extends FormRequest
 {
     public function authorize(): bool
     {
+        Gate::authorize('update', FeatureSetting::class);
+
         return true;
     }
 

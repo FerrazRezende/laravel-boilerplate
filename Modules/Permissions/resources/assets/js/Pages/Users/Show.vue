@@ -74,6 +74,7 @@ const props = defineProps<{
     user: UserProfile;
     allRoles?: AllRole[];
     allPermissions?: Permission[];
+    can: { assignAccess: boolean };
 }>();
 
 const toast = useToast();
@@ -493,7 +494,7 @@ const userInitials = computed(() => {
                 <PvTabsContent value="roles" :active-tab="activeTab">
                     <div class="grid gap-6 md:grid-cols-1">
                         <!-- User's role -->
-                        <Card>
+                        <Card v-if="can.assignAccess">
                             <CardHeader>
                                 <CardTitle class="flex items-center gap-2">
                                     <Shield class="w-5 h-5" />
@@ -540,7 +541,7 @@ const userInitials = computed(() => {
                         </Card>
 
                         <!-- All system permissions -->
-                        <Card>
+                        <Card v-if="can.assignAccess">
                             <CardHeader>
                                 <CardTitle class="flex items-center gap-2">
                                     <Key class="w-5 h-5" />

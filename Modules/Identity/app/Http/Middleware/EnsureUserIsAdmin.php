@@ -9,14 +9,14 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Gate for the /system panel, applied to whole route groups so a controller
- * method added later cannot forget its own check.
+ * Gate for admin-only routes. Answers 404, not 403: a 403 would confirm the
+ * route exists.
  */
 class EnsureUserIsAdmin
 {
     public function handle(Request $request, Closure $next): Response
     {
-        abort_unless($request->user()?->is_admin === true, Response::HTTP_FORBIDDEN);
+        abort_unless($request->user()?->is_admin === true, Response::HTTP_NOT_FOUND);
 
         return $next($request);
     }
