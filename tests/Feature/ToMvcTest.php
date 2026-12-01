@@ -84,6 +84,10 @@ class ToMvcTest extends TestCase
         }
 
         $this->assertFileDoesNotExist("{$dir}/QUEUES.md");
+
+        // The token API's routes would be dropped silently with the module.
+        $this->assertFileExists("{$dir}/routes/api-auth.php");
+        $this->assertStringContainsString("require base_path('routes/api-auth.php');", file_get_contents("{$dir}/bootstrap/app.php"));
     }
 
     protected function tearDown(): void
