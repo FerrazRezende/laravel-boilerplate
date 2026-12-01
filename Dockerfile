@@ -14,20 +14,15 @@ FROM php:8.5-fpm AS base
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y \
-    git \
     curl \
     libpng-dev \
     libonig-dev \
     libxml2-dev \
     libzip-dev \
-    zip \
-    unzip \
-    postgresql-client \
     libpq-dev \
     libfreetype6-dev \
     libjpeg62-turbo-dev \
     libwebp-dev \
-    supervisor \
     libssl-dev \
     libcurl4-openssl-dev \
     && rm -rf /var/lib/apt/lists/*
@@ -70,11 +65,14 @@ EXPOSE 8000
 
 FROM base AS dev
 
+RUN apt-get update && apt-get install -y git zip unzip postgresql-client \
+    && rm -rf /var/lib/apt/lists/*
+
 # Install Composer
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 # Install Node.js & NPM
-RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
+RUN curl -fsSL https://deb.nodesource.com/setup_26.x | bash - \
     && apt-get install -y nodejs \
     && rm -rf /var/lib/apt/lists/*
 
@@ -99,6 +97,9 @@ CMD ["php", "artisan", "octane:start", "--server=swoole", "--host=0.0.0.0", "--p
 
 FROM base AS vendor
 
+RUN apt-get update && apt-get install -y git zip unzip \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 COPY . /var/www/html
@@ -117,11 +118,24 @@ RUN composer install \
 
 # resources/js imports Ziggy straight out of vendor/, so the build needs the
 # Composer stage's tree, not just the JavaScript sources.
-FROM node:20-bookworm-slim AS assets
+FROM node:26-bookworm-slim AS assets
 
 WORKDIR /var/www/html
 
 COPY --from=vendor /var/www/html /var/www/html
+
+# Vite inlines VITE_* at build time and .dockerignore keeps .env out of the
+# context, so without these the bundle ships with the Echo fallbacks.
+ARG VITE_APP_NAME
+ARG VITE_REVERB_APP_KEY
+ARG VITE_REVERB_HOST
+ARG VITE_REVERB_PORT
+ARG VITE_REVERB_SCHEME
+ENV VITE_APP_NAME=$VITE_APP_NAME \
+    VITE_REVERB_APP_KEY=$VITE_REVERB_APP_KEY \
+    VITE_REVERB_HOST=$VITE_REVERB_HOST \
+    VITE_REVERB_PORT=$VITE_REVERB_PORT \
+    VITE_REVERB_SCHEME=$VITE_REVERB_SCHEME
 
 RUN npm ci --no-audit --no-fund && npm run build
 
@@ -129,7 +143,8 @@ RUN npm ci --no-audit --no-fund && npm run build
 
 FROM base AS production
 
-COPY docker/php/php.ini /usr/local/etc/php/conf.d/custom.ini
+COPY docker/php/php.prod.ini /usr/local/etc/php/conf.d/custom.ini
+COPY docker/production-entrypoint.sh /usr/local/bin/production-entrypoint
 
 COPY --from=vendor --chown=www-data:www-data /var/www/html /var/www/html
 COPY --from=assets --chown=www-data:www-data /var/www/html/public/build /var/www/html/public/build
@@ -140,4 +155,8 @@ RUN mkdir -p storage/framework/cache/data storage/framework/sessions storage/fra
 
 USER www-data
 
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+    CMD curl -fs http://127.0.0.1:8000/up || exit 1
+
+ENTRYPOINT ["production-entrypoint"]
 CMD ["php", "artisan", "octane:start", "--server=swoole", "--host=0.0.0.0", "--port=8000"]

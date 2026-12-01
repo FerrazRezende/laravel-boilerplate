@@ -19,7 +19,8 @@ lista todos os suportados (OpenAI, Gemini, Groq, Mistral, Bedrock, Ollama e
 outros). Sem key, os dois chats informam que não estão configurados — não
 quebram, não devolvem 500.
 
-Depois de mexer no `.env`: `make octane-reload`.
+Depois de mexer no `.env`: `docker compose restart app horizon reverb`. Um
+`make octane-reload` não relê o `.env`.
 
 ## As duas portas
 

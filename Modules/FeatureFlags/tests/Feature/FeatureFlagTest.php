@@ -57,17 +57,29 @@ class FeatureFlagTest extends TestCase
         $user = User::factory()->create(['is_admin' => false]);
         $this->service()->deactivate(self::FEATURE, $user);
 
-        $this->actingAs($user)->get('/__feature-probe')->assertForbidden();
+        $this->actingAs($user)->get('/__feature-probe')->assertNotFound();
     }
 
-    public function test_admins_keep_access_to_a_deactivated_feature(): void
+    public function test_admins_get_no_exemption_from_a_deactivated_feature(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);
         $this->service()->deactivate(self::FEATURE, $admin);
 
-        // Deliberate: FeatureFlagService::resolve exempts admins from
-        // flags entirely. Asserted so the exemption cannot be dropped silently.
-        $this->actingAs($admin)->get('/__feature-probe')->assertOk();
+        $this->actingAs($admin)->get('/__feature-probe')->assertNotFound();
+    }
+
+    public function test_a_visitor_only_sees_a_flag_that_is_on_for_everyone(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        $this->service()->activate(self::FEATURE, ['strategy' => 'percentage', 'percentage' => 100], $admin);
+        $this->assertFalse($this->service()->resolveForGuest(self::FEATURE));
+
+        $this->service()->activate(self::FEATURE, ['strategy' => 'all'], $admin);
+        $this->assertTrue($this->service()->resolveForGuest(self::FEATURE));
+
+        $this->service()->deactivate(self::FEATURE, $admin);
+        $this->assertFalse($this->service()->resolveForGuest(self::FEATURE));
     }
 
     public function test_editing_the_setting_row_directly_does_not_take_effect(): void
@@ -86,7 +98,7 @@ class FeatureFlagTest extends TestCase
 
         Feature::purge(self::FEATURE);
 
-        $this->actingAs($user)->get('/__feature-probe')->assertForbidden();
+        $this->actingAs($user)->get('/__feature-probe')->assertNotFound();
     }
 
     public function test_users_strategy_limits_the_feature_to_the_listed_users(): void
@@ -102,7 +114,7 @@ class FeatureFlagTest extends TestCase
         );
 
         $this->actingAs($allowed)->get('/__feature-probe')->assertOk();
-        $this->actingAs($excluded)->get('/__feature-probe')->assertForbidden();
+        $this->actingAs($excluded)->get('/__feature-probe')->assertNotFound();
     }
 
     public function test_percentage_rollout_is_stable_for_the_same_user(): void

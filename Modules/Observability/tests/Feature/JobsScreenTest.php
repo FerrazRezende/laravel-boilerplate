@@ -31,7 +31,7 @@ class JobsScreenTest extends TestCase
     {
         $this->actingAs(User::factory()->create(['is_admin' => false]))
             ->get('/system/jobs')
-            ->assertForbidden();
+            ->assertNotFound();
     }
 
     public function test_the_screen_is_open_to_admins(): void
@@ -115,7 +115,7 @@ class JobsScreenTest extends TestCase
 
         $this->actingAs(User::factory()->create(['is_admin' => false]))
             ->post('/system/jobs/demo')
-            ->assertForbidden();
+            ->assertNotFound();
 
         Queue::assertNothingPushed();
     }

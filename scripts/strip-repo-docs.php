@@ -42,6 +42,13 @@ foreach (REPO_ONLY as $doc) {
 $readme = 'README.md';
 $contents = is_file($readme) ? file_get_contents($readme) : fail('não achei o README.md');
 
+// Already stripped (a retry after a transient failure, say): nothing left to link to.
+if (! str_contains($contents, '](QUEUES.md)') && ! str_contains($contents, '](AI.md)') && ! str_contains($contents, '](MODULES.md)')) {
+    echo "  → nada a fazer: as docs já foram retiradas\n";
+
+    return;
+}
+
 $linkBlock = "\n\nDuas partes têm documentação própria: [QUEUES.md](QUEUES.md) para filas,\nHorizon e progresso de jobs, e [AI.md](AI.md) para o assistente.";
 
 if (! str_contains($contents, $linkBlock)) {

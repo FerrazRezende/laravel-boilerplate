@@ -7,6 +7,7 @@ namespace Modules\Permissions\Tests\Feature;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Modules\Identity\Models\User;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class AdminPanelTest extends TestCase
@@ -18,18 +19,28 @@ class AdminPanelTest extends TestCase
         return User::factory()->create(['is_admin' => true]);
     }
 
-    public function test_every_system_route_is_behind_the_admin_middleware(): void
+    public function test_every_system_route_answers_404_to_a_user_with_no_permissions(): void
     {
-        // The guard lives on the route groups now, so a route that slips out
-        // of them would be open to any signed-in user.
-        $open = collect(Route::getRoutes()->getRoutes())
-            ->filter(fn ($route) => str_starts_with($route->uri(), 'system/'))
-            ->reject(fn ($route) => in_array('admin', $route->gatherMiddleware(), true))
-            ->map(fn ($route) => $route->uri())
-            ->values()
-            ->all();
+        // A route added later without a Policy or the admin middleware would
+        // answer something else to this user, and fail here.
+        $user = User::factory()->create(['is_admin' => false]);
+        $target = User::factory()->create();
+        $role = Role::create(['name' => 'Sweep', 'guard_name' => 'web']);
+        $params = ['user' => $target->id, 'role' => $role->id, 'feature' => 'ai', 'userId' => $target->id];
 
-        $this->assertSame(['system/stop-impersonating'], $open);
+        $routes = collect(Route::getRoutes()->getRoutes())
+            ->filter(fn ($route) => str_starts_with($route->uri(), 'system/'))
+            ->reject(fn ($route) => $route->uri() === 'system/stop-impersonating')
+            ->reject(fn ($route) => str_starts_with($route->uri(), 'system/jobs'));
+
+        $this->assertNotEmpty($routes);
+
+        foreach ($routes as $route) {
+            $uri = preg_replace_callback('/\{(\w+)\??\}/', fn ($m) => $params[$m[1]] ?? '1', $route->uri());
+            $method = $route->methods()[0];
+
+            $this->actingAs($user)->json($method, '/'.$uri)->assertNotFound("{$method} /{$uri}");
+        }
     }
 
     public function test_non_admins_cannot_write_to_the_system_area(): void
@@ -40,9 +51,9 @@ class AdminPanelTest extends TestCase
         $this->actingAs($user)->put("/system/users/{$target->id}", [
             'name' => 'Changed',
             'email' => $target->email,
-        ])->assertForbidden();
+        ])->assertNotFound();
 
-        $this->actingAs($user)->post("/system/users/{$target->id}/impersonate")->assertForbidden();
+        $this->actingAs($user)->post("/system/users/{$target->id}/impersonate")->assertNotFound();
 
         $this->assertNotSame('Changed', $target->fresh()->name);
     }

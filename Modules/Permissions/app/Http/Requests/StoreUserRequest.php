@@ -5,11 +5,18 @@ declare(strict_types=1);
 namespace Modules\Permissions\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
+use Modules\Identity\Models\User;
 
 class StoreUserRequest extends FormRequest
 {
     public function authorize(): bool
     {
+        Gate::authorize('create', User::class);
+        if ($this->has('role_id')) {
+            Gate::authorize('assignAccess', User::class);
+        }
+
         return true;
     }
 

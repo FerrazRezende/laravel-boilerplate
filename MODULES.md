@@ -24,6 +24,8 @@ etc.), veja a seção "Modules" do [AGENTS.md](AGENTS.md) — este documento aqu
 | **Presence** | Status online/away/busy, log de atividade, canais realtime (Reverb) |
 | **FeatureFlags** | Feature flags (Pennant), estratégias de rollout, API pública `/api/v1/features` |
 | **Permissions** | RBAC (Spatie), gestão de usuários pelo admin, impersonate |
+| **Observability** | Progresso de jobs em tempo real e a tela `/system/jobs` (opcional, `--obs`) |
+| **Ai** | Assistente de chat com o Laravel AI SDK, na landing e no app (opcional, `--ai`) |
 
 ## Visão geral
 
@@ -194,7 +196,7 @@ FeatureController.php
 (API pública)"]
 
     DB --> MIGR["📁 migrations/
-3 arquivos"]
+4 arquivos"]
     DB --> SEED["📁 seeders/
 FeatureFlagsDatabaseSeeder.php"]
 ```

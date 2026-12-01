@@ -15,6 +15,6 @@ Route::middleware('web')->prefix('ai')->name('ai.')->group(function (): void {
     // the public chat answers is whether a provider key is configured, which
     // the controller checks; without one it reports that rather than failing.
     Route::post('/public-chat', [ChatController::class, 'publicChat'])
-        ->middleware('throttle:5,1')
+        ->middleware(['feature:ai', 'throttle:5,1'])
         ->name('public-chat');
 });

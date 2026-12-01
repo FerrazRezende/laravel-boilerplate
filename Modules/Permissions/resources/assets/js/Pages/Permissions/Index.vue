@@ -22,7 +22,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Plus, Pencil, Trash2, Search, Info } from 'lucide-vue-next';
+import { Plus, Pencil, Trash2, Search, Info } from '@lucide/vue';
 import { useToast } from 'vue-toastification';
 
 interface Permission {
@@ -46,6 +46,7 @@ interface Role {
 interface Props {
     permissions: Permission[];
     roles: Role[];
+    can: { manageRoles: boolean };
 }
 
 const props = defineProps<Props>();
@@ -142,7 +143,7 @@ const pageTitle = computed(() => __('Permissions'));
                             class="pl-9"
                         />
                     </div>
-                    <Link :href="route('system.roles.create')">
+                    <Link v-if="can.manageRoles" :href="route('system.roles.create')">
                         <Button>
                             <Plus class="w-4 h-4 mr-2" />
                             {{ __('New Role') }}
@@ -192,7 +193,7 @@ const pageTitle = computed(() => __('Permissions'));
                                     {{ role.users_count }}
                                 </TableCell>
                                 <TableCell>
-                                    <div class="flex items-center gap-1">
+                                    <div v-if="can.manageRoles" class="flex items-center gap-1">
                                         <Link :href="route('system.roles.edit', role.id)">
                                             <Button
                                                 variant="ghost"

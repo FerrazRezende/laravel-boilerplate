@@ -10,7 +10,7 @@ import {
     PanelLeftClose,
     PanelLeft,
     Layers,
-} from 'lucide-vue-next';
+} from '@lucide/vue';
 import ImpersonateBanner from '@modules/Permissions/resources/assets/js/components/ImpersonateBanner.vue';
 import ChatBubble from '@modules/Ai/resources/assets/js/components/ChatBubble.vue';
 import { useDarkMode } from '@/composables/useDarkMode';
@@ -31,6 +31,10 @@ const { setStatus, refreshStatus, currentStatus } = useUserStatus();
 const hasInitialized = ref(false);
 
 onMounted(async () => {
+  // The admin is only looking through the target's eyes: joining presence or
+  // writing a status here would mark someone who never logged in as online.
+  if (impersonating.value?.is_impersonating) return;
+
   // This layout is a component wrapped inside every page rather than an
   // Inertia persistent layout, so it remounts on every navigation. Joining
   // here is safe to repeat: it's a one-time-per-session no-op after the
@@ -51,6 +55,8 @@ onMounted(async () => {
 
 // Set status to offline when tab is closed or navigated away
 const handleBeforeUnload = () => {
+  if (impersonating.value?.is_impersonating) return;
+
   fetch('/api/user/status', {
     method: 'POST',
     headers: {

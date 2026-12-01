@@ -33,8 +33,9 @@ directly rather than going through the translator — if you change how
 translations reach the frontend, that's the second place to look.
 
 **Feature flags**: `App\Providers\FeatureServiceProvider` registers every
-`Feature::define()` from `config/features.php` and implements the rollout
-strategies (percentage, user list, all, inactive) plus the admin bypass. A
+`Feature::define()` from `config/features.php` and hands each one to
+`App\Services\FeatureFlagService::resolve`, which is where the rollout
+strategies (percentage, user list, all, inactive) and the admin bypass live. A
 new flag is a new entry in `config/features.php`; the provider picks it up
 without further wiring.
 

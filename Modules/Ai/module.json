@@ -7,5 +7,9 @@
     "providers": [
         "Modules\\Ai\\Providers\\AiServiceProvider"
     ],
-    "files": []
+    "files": [],
+    "optional": {
+        "composer": ["laravel/ai"],
+        "npm": []
+    }
 }

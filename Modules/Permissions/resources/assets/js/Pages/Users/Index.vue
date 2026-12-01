@@ -36,7 +36,7 @@ import {
     Trash2,
     Plus,
     Search,
-} from 'lucide-vue-next';
+} from '@lucide/vue';
 import UserAvatarWithStatus from '@modules/Presence/resources/assets/js/components/UserAvatarWithStatus.vue';
 import { useEchoChannels } from '@modules/Presence/resources/assets/js/composables/useEchoChannels';
 import { onlineUserIds } from '@modules/Presence/resources/assets/js/composables/useOnlinePresence';
@@ -65,6 +65,7 @@ interface Props {
     users?: User[];
     allRoles?: Role[];
     filters?: { search: string | null };
+    can: { create: boolean; delete: boolean; assignAccess: boolean };
 }
 
 const props = defineProps<Props>();
@@ -150,8 +151,8 @@ const openCreateDialog = (): void => {
 };
 
 const createUser = (): void => {
-    // Validar se uma role foi selecionada
-    if (!form.value.role_id) {
+    // Only people who may grant access choose a role; the server rejects the field for everyone else.
+    if (props.can.assignAccess && !form.value.role_id) {
         toast.error(__('Select a role for the user'));
         return;
     }
@@ -159,7 +160,7 @@ const createUser = (): void => {
     const payload = {
         name: form.value.name,
         email: form.value.email,
-        role_id: Number(form.value.role_id),
+        ...(props.can.assignAccess ? { role_id: Number(form.value.role_id) } : {}),
     };
 
     router.post(route('system.users.store'), payload, {
@@ -256,7 +257,7 @@ const getUserStatus = (userId: number): UserStatus => {
                         @keyup.enter="searchUsers"
                     />
                 </div>
-                <Button @click="openCreateDialog">
+                <Button v-if="can.create" @click="openCreateDialog">
                     <Plus class="w-4 h-4 mr-2" />
                     {{ __('New User') }}
                 </Button>
@@ -355,7 +356,7 @@ const getUserStatus = (userId: number): UserStatus => {
                                     <User class="w-4 h-4" />
                                 </Button>
                                 <Button
-                                    v-if="!user.is_admin"
+                                    v-if="can.delete && !user.is_admin"
                                     variant="ghost"
                                     size="icon"
                                     :title="__('Deactivate')"
@@ -390,7 +391,7 @@ const getUserStatus = (userId: number): UserStatus => {
                         <label class="text-sm font-medium">{{ __('Email') }}</label>
                         <Input v-model="form.email" type="email" :placeholder="__('email@example.com')" />
                     </div>
-                    <div class="grid gap-2">
+                    <div v-if="can.assignAccess" class="grid gap-2">
                         <label class="text-sm font-medium">{{ __('Role') }} *</label>
                         <Select v-model="form.role_id">
                             <SelectTrigger>

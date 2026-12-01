@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -15,18 +16,74 @@ use Tests\TestCase;
  */
 class ToMvcTest extends TestCase
 {
+    private const OPTIONAL = ['Ai', 'Observability'];
+
     private string $workDir;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->workDir = sys_get_temp_dir().'/to-mvc-'.uniqid();
-        $this->copyProjectInto($this->workDir);
+        $this->workDir = $this->installerSequence([]);
+    }
 
-        exec('cd '.escapeshellarg($this->workDir).' && php scripts/to-mvc.php 2>&1', $output, $status);
+    /**
+     * What `boilerplate new --mvc` really does: remove the optional modules that
+     * were not asked for, strip the repo-only docs, then flatten. Returns the
+     * directory holding the generated project.
+     *
+     * @param  list<string>  $remove
+     */
+    private function installerSequence(array $remove): string
+    {
+        $dir = sys_get_temp_dir().'/to-mvc-'.uniqid();
+        $this->copyProjectInto($dir);
 
-        $this->assertSame(0, $status, "o achatador falhou:\n".implode("\n", $output));
+        $steps = [
+            ...array_map(fn (string $module) => "php scripts/remove-feature.php {$module}", $remove),
+            'php scripts/strip-repo-docs.php',
+            'php scripts/to-mvc.php',
+        ];
+
+        foreach ($steps as $step) {
+            exec('cd '.escapeshellarg($dir)." && {$step} 2>&1", $output, $status);
+
+            $this->assertSame(0, $status, "{$step} falhou:\n".implode("\n", $output));
+        }
+
+        return $dir;
+    }
+
+    /** @return array<string, array{0: list<string>}> */
+    public static function optionalModuleSets(): array
+    {
+        return [
+            'no optional modules' => [[]],
+            'without Ai' => [['Ai']],
+            'without Observability' => [['Observability']],
+            'without either' => [['Ai', 'Observability']],
+        ];
+    }
+
+    /** @param  list<string>  $remove */
+    #[Test]
+    #[DataProvider('optionalModuleSets')]
+    public function the_installer_sequence_flattens_every_optional_module_set(array $remove): void
+    {
+        $dir = $this->installerSequence($remove);
+        $this->workDir = $dir;
+
+        foreach ($this->sourceFiles() as $file) {
+            $contents = file_get_contents($file);
+            $relative = str_replace($dir.'/', '', $file);
+
+            foreach ($remove as $module) {
+                $this->assertStringNotContainsString("@modules/{$module}/", $contents, "{$relative} ainda importa {$module}");
+                $this->assertStringNotContainsString("Modules/{$module}/", $contents, "{$relative} ainda cita {$module}");
+            }
+        }
+
+        $this->assertFileDoesNotExist("{$dir}/QUEUES.md");
     }
 
     protected function tearDown(): void
@@ -47,7 +104,7 @@ class ToMvcTest extends TestCase
             $contents = file_get_contents($file);
             $relative = str_replace($this->workDir.'/', '', $file);
 
-            foreach (['Modules\\', '@modules/', 'module_path(', 'Nwidart'] as $needle) {
+            foreach (['Modules\\', 'Modules/', '@modules/', 'module_path(', 'Nwidart'] as $needle) {
                 $this->assertStringNotContainsString($needle, $contents, "{$relative} ainda referencia {$needle}");
             }
         }
@@ -161,10 +218,10 @@ class ToMvcTest extends TestCase
     {
         mkdir($destination, 0755, true);
 
-        // vendor/ and node_modules are the bulk of the tree and the flattener
-        // never reads them, so skipping them keeps this test fast. Without
-        // vendor/ the script also skips its Pint pass, which is fine here.
-        $skip = ['vendor', 'node_modules', '.git', 'public/build', 'bootstrap/ssr', 'bootstrap/cache'];
+        // node_modules is the bulk of the tree and the flattener never reads it.
+        // vendor/ is linked rather than copied: the script now refuses to run
+        // without Pint, and copying it would make every case slow.
+        $skip = ['vendor', 'node_modules', '.git', 'public/build', 'bootstrap/ssr', 'bootstrap/cache', '.env'];
 
         foreach ($this->projectEntries() as $entry) {
             if (in_array($entry, $skip, true)) {
@@ -173,12 +230,24 @@ class ToMvcTest extends TestCase
 
             $this->copyTree(base_path($entry), "{$destination}/{$entry}");
         }
+
+        // Build output only: the listing above matches top-level names, so the
+        // nested ones are dropped here. It embeds paths and is not source.
+        foreach (['public/build', 'bootstrap/ssr', 'bootstrap/cache'] as $built) {
+            $this->deleteTree("{$destination}/{$built}");
+        }
+
+        symlink(base_path('vendor'), "{$destination}/vendor");
+
+        // Never the developer's own .env: it differs from machine to machine,
+        // and a clean checkout has none.
+        copy(base_path('.env.example'), "{$destination}/.env");
     }
 
     /** @return array<int, string> */
     private function projectEntries(): array
     {
-        return array_values(array_diff(scandir(base_path()), ['.', '..', 'vendor', 'node_modules', '.git']));
+        return array_values(array_diff(scandir(base_path()), ['.', '..', 'vendor', 'node_modules', '.git', '.env']));
     }
 
     private function copyTree(string $from, string $to): void

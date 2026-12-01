@@ -15,7 +15,7 @@ make artisan args="…" # any artisan command
 make test             # phpunit
 make pint             # formatter — run it ONLY on files you changed
 make npm-build
-make octane-reload    # PHP changes need this; see below
+make octane-reload    # PHP changes need this (Octane and Reverb); see below
 ```
 
 **The app runs on Octane (Swoole), not PHP-FPM.** Nginx proxies to it on port
@@ -26,11 +26,13 @@ make octane-reload    # PHP changes need this; see below
   `bootstrap/`. Blade and frontend assets are unaffected. A newly
   `composer require`-d package needs more than a reload — see Gotchas.
 - **The application instance outlives the request.** Anything you leave on it
-  leaks into the next user's request in that worker: static properties,
-  singletons holding request data, and globals like `App::setLocale()`. Set such
-  state per request or not at all. `Modules/FeatureFlags/routes/api.php`
-  applies `SetLocaleMiddleware` for exactly this reason — a group that never
-  sets a locale inherits whatever the worker last used.
+  leaks into the next user's request in that worker: static properties and
+  singletons holding request data (a cached "current user", a memoised
+  per-request value). Octane resets the framework's own state between
+  requests, including the translator's locale, so `App::setLocale()` does not
+  leak; `SetLocaleMiddleware` exists to apply the user's language, not to
+  clean up after a previous request. Set your own per-request state per
+  request or not at all.
 
 Pint has never been run over the whole tree. `./vendor/bin/pint app/` reformats
 ~24 untouched files and buries your diff. Always pass explicit paths.
@@ -46,7 +48,8 @@ They answer different questions and do not substitute for each other.
   flags themselves.
 - **RBAC** — inside a capability that exists, what may this user do?
   A Policy per model, permissions named `<resource>.{view,create,edit,delete}`,
-  seeded in `Modules/Permissions/database/seeders/RolePermissionSeeder.php`.
+  listed in `Modules/Permissions/database/seeders/RolePermissionSeeder.php`
+  and created by the migration that runs it (see "Seeders" below).
   Note `edit`, not `update` — this matches `usePermissions().canEdit()` on
   the frontend.
 
@@ -58,13 +61,31 @@ Rules that are easy to get wrong:
   `Gate::allows()`. Don't bypass it by querying the role's permissions
   directly. `denied_permissions` and `is_admin` are not mass assignable; set
   them with `forceFill()`.
-- The `/system` panel is gated by the `admin` route middleware on each group,
-  not by checks inside controllers. A new admin route goes inside one of
-  those groups.
-- `is_admin` bypasses RBAC, but **not** feature flags — except in
-  `Modules\FeatureFlags\Services\FeatureFlagService::resolve`,
-  which exempts admins from flags deliberately. Expect admins to keep access
-  to a feature you switched off.
+- **Authorisation is server-side, in Policies, and a denial is a 404.** Every
+  `/system` action calls a Policy (`Gate::authorize`, or the FormRequest's
+  `authorize()` so a bad body cannot answer 422 before the check). Policies
+  return `Response::denyAsNotFound()`: a 403 would confirm the record exists.
+  A Policy calls `User::checkPermission()`, never `hasPermissionTo()`.
+  `Gate::before` in `AppServiceProvider` lets `is_admin` through every Policy.
+  Policies live next to their model (`Models` -> `Policies`) so Laravel finds
+  them in both layouts; `Role` is Spatie's, so `AppServiceProvider` registers
+  `RolePolicy` by hand.
+- **Granting access is admin-only.** Assigning roles or direct permissions,
+  creating, editing or deleting roles, and impersonating all return 404 to a
+  non-admin, whatever permissions they hold. A delegate who can edit users
+  could otherwise promote themselves. Those routes sit behind the `admin`
+  middleware or a Policy method that always denies.
+- Reading a screen is delegated with `users.view`, `roles.view` and
+  `features.view`; flipping a flag with `features.edit`. A new admin route
+  needs a Policy call, and `AdminPanelTest` fails if one answers anything but
+  404 to a user with no permissions.
+- `is_admin` bypasses RBAC and **nothing else**. A flag that is off is off for
+  admins too, and `feature:<name>` answers 404 to them like anyone. Do not
+  add an admin shortcut to `FeatureFlagService`. A visitor with no account is
+  resolved by `FeatureFlagService::resolveForGuest` (on only when the flag is
+  on for everyone), which is how `feature:ai` guards the public chat.
+- Pennant stores every resolved value in the `features` table. If you change
+  how a flag is decided, ship a migration that calls `Feature::purge()`.
 
 The frontend receives `activeFeatures` and `userPermissions` from
 `HandleInertiaRequests`. Gate nav links on both; gate buttons on a `can` array
@@ -96,6 +117,20 @@ the controller sends, so the UI never disagrees with the Policy.
   purpose, since arriving via an emailed link already proves the address.
 - Return **404, not 403**, for records the user may not know exist. A 403
   confirms existence.
+
+## Seeders
+
+**A seeder never runs in production.** `DatabaseSeeder` refuses to when
+`app()->isProduction()`, and `UserSeeder` creates demo accounts that share a
+password. Seeders exist to give a dev database something to click on, and they
+must be safe to run twice.
+
+Data the app cannot run without (roles, permissions, lookup rows) goes in a
+**migration that calls the seeder inside it**, as
+`2026_12_01_000001_seed_default_roles_and_permissions.php` does. Migrations
+run everywhere, in order, exactly once. A seeder called that way must be
+idempotent (`firstOrCreate`, `syncPermissions`), and must not assume
+`$this->command` exists.
 
 ## Comments
 
@@ -180,7 +215,10 @@ place every module-owner has to coordinate on.
 `App\Traits\HasKsuid`. No other module-to-module dependency is allowed on the
 PHP side — if your feature needs another module's model or service, that's a
 sign either the boundary is wrong or the shared thing belongs in
-`Identity`/core instead. On the Vue side this is looser: core components
+`Identity`/core instead. **The known exception is `Presence`:** `Permissions`
+and `Profile` read its `UserStatusService` for the status shown on user
+screens. That is why Presence is expensive to remove, and a new module should
+not copy the pattern. On the Vue side this is looser: core components
 (`AuthenticatedLayout.vue`) import module components via the `@modules`
 Vite alias, and one module's admin UI may read another module's exported
 composables/state for genuinely cross-cutting display concerns (Permissions'
@@ -257,7 +295,8 @@ removal to a handful of needles — `Presence` is expensive to remove precisely
 because `Permissions` and `Profile` reach into it.
 
 **Docs that stay here.** `MODULES.md`, `AI.md` and `QUEUES.md` explain the
-boilerplate on its GitHub page and are stripped from generated projects by
+boilerplate on its GitHub page and are stripped from generated projects (so in a
+generated project they, and `JobsScreenTest`, will not exist) by
 `scripts/strip-repo-docs.php`, which the installer runs every time. `AGENTS.md`
 and `README.md` ship. Add a doc of that kind and it goes in that script's list,
 along with whatever link the README carries to it — `StripRepoDocsTest` runs
@@ -304,16 +343,18 @@ nwidart, then run the flattened project's own suite and Pint.
   signature. Octane made this worse to debug: a stale worker kept signing
   URLs with the old `RUSTFS_PUBLIC_URL` well after the `.env` file and even
   `php artisan octane:reload` had already picked up the new one, so the fix
-  needed a full `docker compose restart app`, not just a reload.
-- nginx resolves the `app` upstream once at container start and caches that IP
-  for its lifetime. Recreating `app` alone (e.g. `docker compose up -d --build
-  app`) leaves nginx pointed at a dead IP — 502 on every request even though
-  `app` itself is healthy. Recreate `nginx` too (`docker compose up -d
-  --force-recreate nginx`) whenever `app` gets a new container.
+  needed a full `docker compose restart app`, not just a reload (see the
+  `.env` note below).
+- nginx resolves `app` per request through Docker's DNS (`resolver 127.0.0.11`),
+  so recreating the `app` container does not need an nginx restart. A 502 right
+  after a recreate is just Octane still booting; the healthcheck covers it.
+- Tables created by packages (`permissions`, `roles`, Pennant's `features`,
+  `jobs`, `failed_jobs`, `cache`) use the package's own `id()` keys. The KSUID
+  rule is for tables this app owns.
 - `composer require`-ing a new package while Octane is already running is not
-  picked up by `make octane-reload` — the worker's OPcache had the old
-  `vendor/composer/autoload_*.php` compiled in memory with timestamp
-  validation off, so it kept throwing "Class not found" for the new package
-  even after `composer dump-autoload` regenerated those files correctly on
-  disk. Needs a full `docker compose restart app`, same fix and same root
-  cause as the `RUSTFS_PUBLIC_URL` gotcha above.
+  picked up by `make octane-reload`. The Composer autoloader is loaded once, in
+  the Swoole master process, and a reload only recreates the workers, so they
+  kept throwing "Class not found" even after `composer dump-autoload`
+  regenerated the files on disk. Needs a full `docker compose restart app`.
+  Changing a value in `.env` is the same story: restart `app`, `horizon` and
+  `reverb` (`docker compose restart app horizon reverb`), not just reload.
