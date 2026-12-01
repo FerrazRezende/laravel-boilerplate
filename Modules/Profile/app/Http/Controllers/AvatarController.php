@@ -30,12 +30,14 @@ final class AvatarController extends Controller
             abort(404);
         }
 
-        if (! Storage::disk('rustfs')->exists($rawAvatar)) {
-            abort(404);
-        }
-
+        // Skip the storage HEAD: the signed URL is enough to serve the file,
+        // and a browser holding a cached redirect asks for it far less often.
         $url = Storage::disk('rustfs_public')->temporaryUrl($rawAvatar, now()->addMinutes(15));
 
-        return redirect($url);
+        return redirect()
+            ->away($url)
+            ->setPrivate()
+            ->setMaxAge(600)
+            ->setEtag(md5($rawAvatar));
     }
 }

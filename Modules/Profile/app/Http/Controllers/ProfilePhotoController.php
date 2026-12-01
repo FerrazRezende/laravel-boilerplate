@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Modules\Identity\Models\User;
 use Modules\Profile\Http\Requests\UpdateProfilePhotoRequest;
 use Modules\Profile\Services\ProfilePictureService;
@@ -20,21 +21,9 @@ class ProfilePhotoController extends Controller
 
     public function store(UpdateProfilePhotoRequest $request): RedirectResponse
     {
-        /** @var User $user */
-        $user = Auth::user();
-
-        // Raw attribute: the accessor returns the proxy URL, not the path.
-        $oldAvatarPath = $user->getRawOriginal('avatar');
-
-        // Upload and point the user at the new file before removing the old
-        // one, so a failed upload leaves the current avatar intact.
-        $photoPath = $this->profilePictureService->upload($user, $request->file('photo'));
-
-        $user->update(['avatar' => $photoPath]);
-
-        if ($oldAvatarPath) {
-            $this->profilePictureService->delete($oldAvatarPath);
-        }
+        $this->withLockedUser(function (User $user) use ($request): void {
+            $this->replacePhoto($user, $request);
+        });
 
         return redirect()
             ->back()
@@ -46,17 +35,18 @@ class ProfilePhotoController extends Controller
 
     public function destroy(Request $request): RedirectResponse
     {
-        /** @var User $user */
-        $user = Auth::user();
+        $this->withLockedUser(function (User $user): void {
+            $avatarPath = $user->getRawOriginal('avatar');
 
-        // Delete photo from storage (use raw attribute, not accessor which returns signed URL)
-        $avatarPath = $user->getAttributes()['avatar'] ?? null;
-        if ($avatarPath) {
-            $this->profilePictureService->delete($avatarPath);
-        }
+            // Clear the reference before touching storage: if the delete
+            // fails the file is left orphaned, which is recoverable, whereas
+            // the reverse order can leave the user pointing at a gone file.
+            $user->update(['avatar' => null]);
 
-        // Set user's avatar to null
-        $user->update(['avatar' => null]);
+            if ($avatarPath) {
+                $this->profilePictureService->delete($avatarPath);
+            }
+        });
 
         return redirect()
             ->back()
@@ -64,5 +54,31 @@ class ProfilePhotoController extends Controller
                 'message' => __('Profile photo removed successfully'),
                 'type' => 'success',
             ]);
+    }
+
+    /**
+     * Two uploads racing both used to read the same old path and leave the
+     * loser's file behind, with nobody pointing at it. Row lock serialises
+     * them so each one sees the previous upload and cleans it up.
+     */
+    private function withLockedUser(callable $callback): void
+    {
+        DB::transaction(function () use ($callback): void {
+            $user = User::whereKey(Auth::id())->lockForUpdate()->firstOrFail();
+
+            $callback($user);
+        });
+    }
+
+    private function replacePhoto(User $user, UpdateProfilePhotoRequest $request): void
+    {
+        $oldAvatarPath = $user->getRawOriginal('avatar');
+        $photoPath = $this->profilePictureService->upload($user, $request->file('photo'));
+
+        $user->update(['avatar' => $photoPath]);
+
+        if ($oldAvatarPath && $oldAvatarPath !== $photoPath) {
+            $this->profilePictureService->delete($oldAvatarPath);
+        }
     }
 }

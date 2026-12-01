@@ -115,8 +115,10 @@ class User extends Authenticatable implements HasLocalePreference
         }
 
         // Serve avatar through the application proxy endpoint
-        // This avoids issues with RustFS presigned URL host mismatches
-        return url("/avatars/{$this->id}");
+        // This avoids issues with RustFS presigned URL host mismatches.
+        // The path hash in the query changes whenever the photo changes, so a
+        // cached URL never outlives the image it points at.
+        return url("/avatars/{$this->id}").'?v='.substr(md5($avatar), 0, 12);
     }
 
     /**
