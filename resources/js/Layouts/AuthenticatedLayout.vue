@@ -20,15 +20,10 @@ import { useUserStatus } from '@modules/Presence/resources/assets/js/composables
 import { ensureOnlinePresenceJoined } from '@modules/Presence/resources/assets/js/composables/useOnlinePresence';
 import { ensureIdleAwayWatching } from '@modules/Presence/resources/assets/js/composables/useIdleAway';
 import { navigation, type NavItem } from '@/lib/navigation';
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import type { UserStatus } from '@modules/Presence/resources/assets/js/types/user-status';
 
-const { setStatus, refreshStatus, currentStatus } = useUserStatus();
-
-// Only set online on first mount if user has no status yet in Redis.
-// On subsequent Inertia navigations the layout remounts, so we check
-// the current status first to avoid overwriting a manual status like "busy".
-const hasInitialized = ref(false);
+const { refreshStatus } = useUserStatus();
 
 onMounted(async () => {
   // The admin is only looking through the target's eyes: joining presence or
@@ -43,37 +38,10 @@ onMounted(async () => {
   ensureOnlinePresenceJoined();
   ensureIdleAwayWatching();
 
-  if (!hasInitialized.value) {
-    hasInitialized.value = true;
-    await refreshStatus();
-    // Only set online if user has no active status in Redis
-    if (!currentStatus.value || currentStatus.value === 'offline') {
-      await setStatus('online');
-    }
-  }
-});
-
-// Set status to offline when tab is closed or navigated away
-const handleBeforeUnload = () => {
-  if (impersonating.value?.is_impersonating) return;
-
-  fetch('/api/user/status', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
-    },
-    body: JSON.stringify({ status: 'offline' }),
-    keepalive: true,
-  });
-};
-
-onMounted(() => {
-  window.addEventListener('beforeunload', handleBeforeUnload);
-});
-
-onUnmounted(() => {
-  window.removeEventListener('beforeunload', handleBeforeUnload);
+  // Only read the status the user chose. Forcing "online" here overwrote a
+  // deliberate "offline", and the presence channel already answers whether
+  // the browser is connected.
+  await refreshStatus();
 });
 
 defineProps<{

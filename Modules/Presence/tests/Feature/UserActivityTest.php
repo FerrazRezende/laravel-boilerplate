@@ -46,6 +46,26 @@ class UserActivityTest extends TestCase
         );
     }
 
+    public function test_partial_reloads_are_not_recorded_as_page_views(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->get('/dashboard', ['X-Inertia-Partial-Data' => 'queues']);
+
+        $this->assertSame(0, UserActivity::forUser($user->id)->count());
+    }
+
+    public function test_page_views_store_the_route_name_not_the_raw_path(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->get('/dashboard');
+
+        $activity = UserActivity::forUser($user->id)->firstOrFail();
+
+        $this->assertSame('dashboard', $activity->metadata['path']);
+    }
+
     public function test_each_user_is_throttled_independently(): void
     {
         $alice = User::factory()->create();

@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Session;
 use Inertia\Middleware;
 use Modules\FeatureFlags\Services\FeatureFlagService;
 use Modules\Identity\Models\User;
+use Modules\Presence\Enums\UserStatusEnum;
 use Modules\Presence\Services\UserStatusService;
 use Tighten\Ziggy\Ziggy;
 
@@ -51,7 +52,7 @@ class HandleInertiaRequests extends Middleware
             // Get user's current status
             $statusService = app(UserStatusService::class);
             $statusWithMeta = $statusService->getStatusWithMetadata($user->id);
-            $userStatus = $statusWithMeta ? $statusWithMeta['status'] : 'offline';
+            $userStatus = $statusWithMeta ? $statusWithMeta['status'] : UserStatusEnum::defaultStatus()->value;
         }
 
         // Build impersonation data

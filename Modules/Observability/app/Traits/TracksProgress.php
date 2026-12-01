@@ -155,12 +155,7 @@ trait TracksProgress
     {
         $key = "job-progress:{$this->progressId}:throttle";
 
-        if (Redis::exists($key)) {
-            return false;
-        }
-
-        Redis::setex($key, 1, '1');
-
-        return true;
+        // Atomic SET NX EX: concurrent reports on the same job cannot both win.
+        return Redis::set($key, '1', 'EX', 1, 'NX');
     }
 }

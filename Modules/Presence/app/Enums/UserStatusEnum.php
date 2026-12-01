@@ -11,6 +11,11 @@ enum UserStatusEnum: string
     case BUSY = 'busy';
     case OFFLINE = 'offline';
 
+    public static function defaultStatus(): self
+    {
+        return self::ONLINE;
+    }
+
     public function label(): string
     {
         return match ($this) {
