@@ -86,5 +86,6 @@
     "Copy invitation link": "Copiar link do convite",
     "Invitation re-sent and link copied": "Convite reenviado e link copiado",
     "Invitation link copied": "Link do convite copiado",
-    "Error sending invitation. Please try again.": "Erro ao enviar convite. Tente novamente."
+    "Error sending invitation. Please try again.": "Erro ao enviar convite. Tente novamente.",
+    "Could not impersonate this user.": "Não foi possível personificar este usuário."
 }

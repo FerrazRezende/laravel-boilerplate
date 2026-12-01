@@ -86,5 +86,6 @@
     "Copy invitation link": "Copy invitation link",
     "Invitation re-sent and link copied": "Invitation re-sent and link copied",
     "Invitation link copied": "Invitation link copied",
-    "Error sending invitation. Please try again.": "Error sending invitation. Please try again."
+    "Error sending invitation. Please try again.": "Error sending invitation. Please try again.",
+    "Could not impersonate this user.": "Could not impersonate this user."
 }

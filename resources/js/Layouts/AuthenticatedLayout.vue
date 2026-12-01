@@ -20,7 +20,8 @@ import { useUserStatus } from '@modules/Presence/resources/assets/js/composables
 import { ensureOnlinePresenceJoined } from '@modules/Presence/resources/assets/js/composables/useOnlinePresence';
 import { ensureIdleAwayWatching } from '@modules/Presence/resources/assets/js/composables/useIdleAway';
 import { navigation, type NavItem } from '@/lib/navigation';
-import { ref, computed, onMounted } from 'vue';
+import { useToast } from '@/composables/useToast';
+import { ref, computed, onMounted, watch } from 'vue';
 import type { UserStatus } from '@modules/Presence/resources/assets/js/types/user-status';
 
 const { refreshStatus } = useUserStatus();
@@ -70,6 +71,21 @@ const impersonating = computed(() => page.props.impersonating as {
 const { isDark, toggleDark } = useDarkMode();
 const { hasPermission } = usePermissions();
 const collapsed = ref(false);
+const toast = useToast();
+
+let lastFlashMessage: string | null = null;
+watch(
+    () => (page.props as { flash?: { message?: string | null; messageType?: string | null } }).flash,
+    (flash) => {
+        if (!flash?.message || flash.message === lastFlashMessage) return;
+
+        lastFlashMessage = flash.message;
+        const type = flash.messageType ?? 'success';
+        const show = ['success', 'error', 'warning', 'info'].includes(type) ? type : 'success';
+        toast[show as 'success' | 'error' | 'warning' | 'info'](flash.message);
+    },
+    { immediate: true, deep: true },
+);
 
 const visibleNav = computed(() => {
     const user = (page.props.auth as { user?: { is_admin?: boolean } } | undefined)?.user;

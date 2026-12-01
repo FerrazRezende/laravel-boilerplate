@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/dialog';
 import { Plus, Pencil, Trash2, Search, Info } from '@lucide/vue';
 import { useToast } from 'vue-toastification';
+import { useServerError } from '@/composables/useServerError';
 import Pagination from '@/components/Pagination.vue';
 
 interface Permission {
@@ -60,6 +61,7 @@ interface Props {
 const props = defineProps<Props>();
 
 const toast = useToast();
+const errorMessage = useServerError();
 
 const searchRoles = ref('');
 
@@ -116,8 +118,8 @@ const deleteRole = (): void => {
             showDeleteRoleDialog.value = false;
             toast.success(__('Role deleted successfully'));
         },
-        onError: () => {
-            toast.error(__('Error deleting role. Please try again.'));
+        onError: (errors) => {
+            toast.error(errorMessage(errors, __('Error deleting role. Please try again.')));
         },
     });
 };

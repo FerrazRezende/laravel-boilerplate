@@ -86,5 +86,6 @@
     "Copy invitation link": "Copiar enlace de invitación",
     "Invitation re-sent and link copied": "Invitación reenviada y enlace copiado",
     "Invitation link copied": "Enlace de invitación copiado",
-    "Error sending invitation. Please try again.": "Error al enviar la invitación. Inténtalo de nuevo."
+    "Error sending invitation. Please try again.": "Error al enviar la invitación. Inténtalo de nuevo.",
+    "Could not impersonate this user.": "No se pudo suplantar a este usuario."
 }

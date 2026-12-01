@@ -98,8 +98,16 @@ class HandleInertiaRequests extends Middleware
                 'location' => $request->url(),
             ],
             'flash' => [
-                'message' => fn () => $request->session()->get('message'),
-                'messageType' => fn () => $request->session()->get('messageType'),
+                // Controllers use three shapes for the same thing: `message`,
+                // `success`/`info`, and the `toast` array. Normalise them here
+                // so the layout can show every one of them.
+                'message' => fn () => $request->session()->get('message')
+                    ?? $request->session()->get('toast.message')
+                    ?? $request->session()->get('success')
+                    ?? $request->session()->get('info'),
+                'messageType' => fn () => $request->session()->get('messageType')
+                    ?? $request->session()->get('toast.type')
+                    ?? ($request->session()->has('success') ? 'success' : ($request->session()->has('info') ? 'info' : null)),
             ],
         ];
     }

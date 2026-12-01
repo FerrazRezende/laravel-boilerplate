@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { __ } from '@/composables/useLang';
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue';
 import { useToast } from 'vue-toastification';
+import { useServerError } from '@/composables/useServerError';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -78,6 +79,7 @@ const props = defineProps<{
 }>();
 
 const toast = useToast();
+const errorMessage = useServerError();
 const activeTab = ref('info');
 const isSavingPermissions = ref(false);
 
@@ -333,8 +335,8 @@ const updateRole = (): void => {
                     preserveState: false,
                 });
             },
-            onError: () => {
-                toast.error(__('Error updating role. Please try again.'));
+            onError: (errors) => {
+                toast.error(errorMessage(errors, __('Error updating role. Please try again.')));
             },
         }
     );
@@ -359,8 +361,8 @@ const syncPermissions = (): void => {
                     preserveState: false,
                 });
             },
-            onError: () => {
-                toast.error(__('Error syncing permissions. Please try again.'));
+            onError: (errors) => {
+                toast.error(errorMessage(errors, __('Error syncing permissions. Please try again.')));
             },
             onFinish: () => {
                 isSavingPermissions.value = false;

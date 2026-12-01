@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/accordion';
 import { ArrowLeft, Loader2, Shield, Key } from '@lucide/vue';
 import { useToast } from 'vue-toastification';
+import { useServerError } from '@/composables/useServerError';
 
 interface Permission {
     id: number;
@@ -37,6 +38,7 @@ interface Props {
 const props = defineProps<Props>();
 
 const toast = useToast();
+const errorMessage = useServerError();
 
 const isEditing = computed(() => !!props.role?.id);
 const form = ref({
@@ -143,8 +145,8 @@ const submit = (): void => {
                 onSuccess: () => {
                     toast.success(__('Role updated successfully'));
                 },
-                onError: () => {
-                    toast.error(__('Error updating role. Please try again.'));
+                onError: (errors) => {
+                    toast.error(errorMessage(errors, __('Error updating role. Please try again.')));
                 },
                 onFinish: () => {
                     isSaving.value = false;
@@ -162,8 +164,8 @@ const submit = (): void => {
                 onSuccess: () => {
                     toast.success(__('Role created successfully'));
                 },
-                onError: () => {
-                    toast.error(__('Error updating role. Please try again.'));
+                onError: (errors) => {
+                    toast.error(errorMessage(errors, __('Error updating role. Please try again.')));
                 },
                 onFinish: () => {
                     isSaving.value = false;

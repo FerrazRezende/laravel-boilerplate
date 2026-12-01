@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { __ } from '@/composables/useLang';
 import { ref, onMounted, onUnmounted } from 'vue';
 import { useToast } from 'vue-toastification';
+import { useServerError } from '@/composables/useServerError';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import {
     Table,
@@ -82,6 +83,7 @@ interface Props {
 const props = defineProps<Props>();
 
 const toast = useToast();
+const errorMessage = useServerError();
 const search = ref(props.filters?.search || '');
 const showCreateDialog = ref(false);
 const showImpersonateDialog = ref(false);
@@ -180,8 +182,8 @@ const createUser = (): void => {
             showCreateDialog.value = false;
             toast.success(__('User created successfully'));
         },
-        onError: () => {
-            toast.error(__('Error creating user. Please try again.'));
+        onError: (errors) => {
+            toast.error(errorMessage(errors, __('Error creating user. Please try again.')));
         },
     });
 };
@@ -196,12 +198,18 @@ const impersonate = (userId: number): void => {
 };
 
 const confirmImpersonate = (): void => {
-    if (selectedUserId.value !== null) {
-        router.post(route('system.users.impersonate.start', selectedUserId.value));
-        showImpersonateDialog.value = false;
-        selectedUserId.value = null;
-        selectedUserName.value = '';
-    }
+    if (selectedUserId.value === null) return;
+
+    router.post(route('system.users.impersonate.start', selectedUserId.value), {}, {
+        onSuccess: () => {
+            showImpersonateDialog.value = false;
+            selectedUserId.value = null;
+            selectedUserName.value = '';
+        },
+        onError: (errors) => {
+            toast.error(errorMessage(errors, __('Could not impersonate this user.')));
+        },
+    });
 };
 
 const deactivateUser = (userId: number): void => {
@@ -242,8 +250,8 @@ const confirmDeactivate = (): void => {
                 selectedUserName.value = '';
                 toast.success(__('User deactivated successfully'));
             },
-            onError: () => {
-                toast.error(__('Error deactivating user. Please try again.'));
+            onError: (errors) => {
+                toast.error(errorMessage(errors, __('Error deactivating user. Please try again.')));
             },
         });
     }
@@ -379,7 +387,7 @@ const getUserStatus = (userId: number): UserStatus => {
                                     </Button>
                                 </Link>
                                 <Button
-                                    v-if="$page.props.auth.user.is_admin && !user.is_admin"
+                                    v-if="$page.props.auth.user.is_admin && !user.is_admin && user.active"
                                     variant="ghost"
                                     size="icon"
                                     :title="__('Impersonate')"

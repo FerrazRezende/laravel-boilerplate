@@ -15,6 +15,7 @@ import { Switch } from '@/components/ui/switch';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import type { Feature, FeatureCollection } from '@/types/feature';
 import { useToast } from '@/composables/useToast';
+import { useServerError } from '@/composables/useServerError';
 
 defineProps<{
     features: FeatureCollection;
@@ -23,6 +24,7 @@ defineProps<{
 
 const toggling = ref<string | null>(null);
 const toast = useToast();
+const errorMessage = useServerError();
 
 const toggleFeature = (feature: Feature): void => {
     toggling.value = feature.name;
@@ -48,11 +50,11 @@ const toggleFeature = (feature: Feature): void => {
                 : __('Feature enabled successfully');
             toast.success(message);
         },
-        onError: () => {
-            const errorMessage = feature.is_active
+        onError: (errors) => {
+            const fallback = feature.is_active
                 ? __('Error deactivating feature')
                 : __('Error activating feature');
-            toast.error(errorMessage);
+            toast.error(errorMessage(errors, fallback));
         },
         onFinish: () => {
             toggling.value = null;

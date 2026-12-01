@@ -42,6 +42,7 @@ import { ArrowLeft, Play, Square, History, UserPlus, X, Users } from '@lucide/vu
 import { ref, computed, watch, nextTick } from 'vue';
 import type { Feature } from '@/types/feature';
 import { useToast } from '@/composables/useToast';
+import { useServerError } from '@/composables/useServerError';
 
 interface HistoryItem {
     id: string;
@@ -79,6 +80,7 @@ interface Props {
 
 const props = defineProps<Props>();
 const toast = useToast();
+const errorMessage = useServerError();
 const search = ref(props.filters?.search ?? '');
 
 const showActivateDialog = ref(false);
@@ -156,8 +158,8 @@ const activateFeature = () => {
             toast.success(__('Feature enabled successfully'));
             showActivateDialog.value = false;
         },
-        onError: () => {
-            toast.error(__('Error activating feature'));
+        onError: (errors) => {
+            toast.error(errorMessage(errors, __('Error activating feature')));
         },
         onFinish: () => {
             activating.value = false;
@@ -173,8 +175,8 @@ const deactivateFeature = () => {
         onSuccess: () => {
             toast.success(__('Feature disabled successfully'));
         },
-        onError: () => {
-            toast.error(__('Error deactivating feature'));
+        onError: (errors) => {
+            toast.error(errorMessage(errors, __('Error deactivating feature')));
         },
         onFinish: () => {
             activating.value = false;
