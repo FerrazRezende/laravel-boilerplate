@@ -3,6 +3,8 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { __ } from '@/composables/useLang';
 import { ref, computed } from 'vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+
+defineOptions({ layout: AuthenticatedLayout });
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,8 +16,9 @@ import {
     AccordionItem,
     AccordionTrigger,
 } from '@/components/ui/accordion';
-import { ArrowLeft, Loader2, Shield, Key } from 'lucide-vue-next';
+import { ArrowLeft, Loader2, Shield, Key } from '@lucide/vue';
 import { useToast } from 'vue-toastification';
+import { useServerError } from '@/composables/useServerError';
 
 interface Permission {
     id: number;
@@ -37,6 +40,7 @@ interface Props {
 const props = defineProps<Props>();
 
 const toast = useToast();
+const errorMessage = useServerError();
 
 const isEditing = computed(() => !!props.role?.id);
 const form = ref({
@@ -44,6 +48,7 @@ const form = ref({
     permission_ids: props.role?.permissions?.map((p) => p.id) ?? [],
 });
 const isSaving = ref(false);
+const errors = ref<Record<string, string>>({});
 
 // Accordion state - all categories open by default
 const openCategories = ref<string[]>(
@@ -131,6 +136,7 @@ const isSomeSelectedInCategory = (category: string): boolean => {
 
 const submit = (): void => {
     isSaving.value = true;
+    errors.value = {};
 
     if (isEditing.value) {
         router.put(
@@ -143,8 +149,9 @@ const submit = (): void => {
                 onSuccess: () => {
                     toast.success(__('Role updated successfully'));
                 },
-                onError: () => {
-                    toast.error(__('Error updating role. Please try again.'));
+                onError: (validationErrors) => {
+                    errors.value = validationErrors;
+                    toast.error(errorMessage(validationErrors, __('Error updating role. Please try again.')));
                 },
                 onFinish: () => {
                     isSaving.value = false;
@@ -162,8 +169,9 @@ const submit = (): void => {
                 onSuccess: () => {
                     toast.success(__('Role created successfully'));
                 },
-                onError: () => {
-                    toast.error(__('Error updating role. Please try again.'));
+                onError: (validationErrors) => {
+                    errors.value = validationErrors;
+                    toast.error(errorMessage(validationErrors, __('Error updating role. Please try again.')));
                 },
                 onFinish: () => {
                     isSaving.value = false;
@@ -177,11 +185,10 @@ const submit = (): void => {
 <template>
     <Head :title="isEditing ? __('Edit Role') : __('New Role')" />
 
-    <AuthenticatedLayout :auth="$page.props.auth">
-        <template #header>
+        <div class="mb-6">
             <div class="flex items-center gap-4">
                 <Link :href="route('system.permissions.index')">
-                    <Button variant="ghost" size="icon">
+                    <Button variant="ghost" size="icon" :aria-label="__('Back')">
                         <ArrowLeft class="w-4 h-4" />
                     </Button>
                 </Link>
@@ -194,7 +201,7 @@ const submit = (): void => {
                     </p>
                 </div>
             </div>
-        </template>
+        </div>
 
         <div class="max-w-7xl">
             <div class="grid gap-6 lg:grid-cols-4">
@@ -283,12 +290,16 @@ const submit = (): void => {
                         </CardHeader>
                         <CardContent class="space-y-4">
                             <div class="grid gap-2">
-                                <label class="text-sm font-medium">{{ __('Name') }}</label>
+                                <label for="role-name" class="text-sm font-medium">{{ __('Name') }}</label>
                                 <Input
+                                    id="role-name"
                                     v-model="form.name"
                                     :placeholder="__('ex: Developer, Manager, Admin')"
                                     :disabled="isSaving"
+                                    :aria-invalid="!!errors.name"
+                                    :aria-describedby="errors.name ? 'role-name-error' : undefined"
                                 />
+                                <p v-if="errors.name" id="role-name-error" role="alert" class="text-sm text-destructive">{{ errors.name }}</p>
                             </div>
 
                             <!-- Summary of selected permissions -->
@@ -315,5 +326,5 @@ const submit = (): void => {
                 </div>
             </div>
         </div>
-    </AuthenticatedLayout>
+    
 </template>

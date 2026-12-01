@@ -25,8 +25,17 @@ final class TrackUserPresence
             return $next($request);
         }
 
-        // Log activity to MySQL (throttled to 1 per minute per user)
-        $this->activityService->logPageView(Auth::user(), $request->path());
+        // Inertia partial reloads (the jobs screen polls for queue depth every
+        // few seconds) are refreshes of a page already recorded, not visits.
+        if ($request->header('X-Inertia-Partial-Data') !== null) {
+            return $next($request);
+        }
+
+        // Route names are stable and carry no record ids; a raw path would
+        // keep customer identifiers in the activity log for 90 days.
+        $path = $request->route()?->getName() ?? $request->path();
+
+        $this->activityService->logPageView(Auth::user(), $path);
 
         return $next($request);
     }

@@ -23,11 +23,14 @@ defineProps({
     },
 });
 
-const user = usePage().props.auth.user;
+const page = usePage();
+// Read through the page props rather than snapshotting the object: after an
+// upload redirects back, the new avatar has to replace the old one here.
+const user = computed(() => page.props.auth.user);
 
 const form = useForm({
-    name: user.name,
-    email: user.email,
+    name: user.value.name,
+    email: user.value.email,
 });
 
 // Photo upload: a separate form/route (profile.photo.store) from the name/email
@@ -39,7 +42,7 @@ const previewUrl = ref(null);
 const confirmingPhotoRemoval = ref(false);
 
 const initials = computed(() => {
-    return (user.name ?? '?')
+    return (user.value.name ?? '?')
         .trim()
         .split(' ')
         .slice(0, 2)
@@ -112,9 +115,11 @@ const removePhoto = () => {
                             required
                             autofocus
                             autocomplete="name"
+                                :aria-invalid="!!form.errors.name"
+                                :aria-describedby="form.errors.name ? 'name-error' : undefined"
                         />
 
-                        <p v-if="form.errors.name" class="text-sm text-destructive">
+                        <p v-if="form.errors.name" id="name-error" role="alert" class="text-sm text-destructive">
                             {{ form.errors.name }}
                         </p>
                     </div>
@@ -128,9 +133,11 @@ const removePhoto = () => {
                             v-model="form.email"
                             required
                             autocomplete="username"
+                                :aria-invalid="!!form.errors.email"
+                                :aria-describedby="form.errors.email ? 'email-error' : undefined"
                         />
 
-                        <p v-if="form.errors.email" class="text-sm text-destructive">
+                        <p v-if="form.errors.email" id="email-error" role="alert" class="text-sm text-destructive">
                             {{ form.errors.email }}
                         </p>
                     </div>

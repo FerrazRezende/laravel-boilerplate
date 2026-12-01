@@ -30,6 +30,7 @@ storage/framework/testing/*
 storage/app/private/*
 storage/app/public/*
 storage/pail
+storage/inertia-devtools
 storage/*.key
 # Keep the placeholders so every storage directory still exists in the image.
 !storage/**/.gitignore

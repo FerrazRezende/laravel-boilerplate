@@ -369,5 +369,15 @@
     "Go to dashboard": "Go to dashboard",
     "internal Laravel starter kit": "internal Laravel starter kit",
     "Sign out": "Sign out",
-    "The last active admin cannot be deactivated or deleted.": "The last active admin cannot be deactivated or deleted."
+    "The last active admin cannot be deactivated or deleted.": "The last active admin cannot be deactivated or deleted.",
+    "Previous": "Previous",
+    "Next": "Next",
+    "Page :current of :last": "Page :current of :last",
+    "Welcome, :name!": "Welcome, :name!",
+    "Close": "Close",
+    "Back": "Back",
+    "Toggle sidebar": "Toggle sidebar",
+    "Skip to content": "Skip to content",
+    "Stop impersonating": "Stop impersonating",
+    "Menu": "Menu"
 }

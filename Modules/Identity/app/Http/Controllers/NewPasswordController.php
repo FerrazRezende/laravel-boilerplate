@@ -34,6 +34,8 @@ class NewPasswordController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        $request->merge(['email' => Str::lower((string) $request->input('email'))]);
+
         $request->validate([
             'token' => 'required',
             'email' => 'required|email',
@@ -48,6 +50,7 @@ class NewPasswordController extends Controller
             function ($user) use ($request) {
                 $user->forceFill([
                     'password' => Hash::make($request->password),
+                    'password_changed_at' => now(),
                     'remember_token' => Str::random(60),
                 ])->save();
 

@@ -33,7 +33,7 @@ const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
 const toastOptions = {
     position: 'top-right',
-    timeout: 2000,
+    timeout: 4000,
     closeOnClick: true,
     pauseOnFocusLoss: true,
     pauseOnHover: true,

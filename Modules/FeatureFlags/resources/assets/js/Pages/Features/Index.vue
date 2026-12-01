@@ -13,37 +13,50 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import type { FeatureCollection } from '@/types/feature';
+
+defineOptions({ layout: AuthenticatedLayout });
+import type { Feature, FeatureCollection } from '@/types/feature';
 import { useToast } from '@/composables/useToast';
+import { useServerError } from '@/composables/useServerError';
 
 defineProps<{
     features: FeatureCollection;
+    can: { update: boolean };
 }>();
 
 const toggling = ref<string | null>(null);
 const toast = useToast();
+const errorMessage = useServerError();
 
-const toggleFeature = (featureName: string, currentlyActive: boolean): void => {
-    toggling.value = featureName;
+const toggleFeature = (feature: Feature): void => {
+    toggling.value = feature.name;
 
-    const url = currentlyActive
-        ? route('system.features.deactivate', featureName)
-        : route('system.features.activate', featureName);
+    const url = feature.is_active
+        ? route('system.features.deactivate', feature.name)
+        : route('system.features.activate', feature.name);
 
-    router.post(url, { strategy: 'all' }, {
+    // Turning a flag off keeps its rollout; turning it back on must resume
+    // that same rollout instead of silently widening it to everyone.
+    const strategy = feature.strategy === 'inactive' ? 'all' : feature.strategy;
+
+    router.post(url, {
+        strategy,
+        percentage: feature.percentage,
+        user_ids: feature.user_ids,
+    }, {
         preserveScroll: true,
         only: ['features'],
         onSuccess: () => {
-            const message = currentlyActive
+            const message = feature.is_active
                 ? __('Feature disabled successfully')
                 : __('Feature enabled successfully');
             toast.success(message);
         },
-        onError: () => {
-            const errorMessage = currentlyActive
+        onError: (errors) => {
+            const fallback = feature.is_active
                 ? __('Error deactivating feature')
                 : __('Error activating feature');
-            toast.error(errorMessage);
+            toast.error(errorMessage(errors, fallback));
         },
         onFinish: () => {
             toggling.value = null;
@@ -61,8 +74,7 @@ const getStrategyBadgeVariant = (strategy: string): 'default' | 'secondary' | 'o
 <template>
     <Head :title="__('Feature Flags')" />
 
-    <AuthenticatedLayout :auth="$page.props.auth">
-        <template #header>
+        <div class="mb-6">
             <div class="flex items-center justify-between">
                 <div>
                     <h2 class="text-2xl font-semibold text-foreground">
@@ -73,7 +85,7 @@ const getStrategyBadgeVariant = (strategy: string): 'default' | 'secondary' | 'o
                     </p>
                 </div>
             </div>
-        </template>
+        </div>
 
         <div class="bg-card shadow-sm rounded-lg border border-border">
             <Table>
@@ -105,8 +117,9 @@ const getStrategyBadgeVariant = (strategy: string): 'default' | 'secondary' | 'o
                         <TableCell>
                             <Switch
                                 :model-value="feature.is_active"
-                                :disabled="toggling === feature.name"
-                                @update:model-value="toggleFeature(feature.name, feature.is_active)"
+                                :disabled="!can.update || toggling === feature.name"
+                                :aria-label="feature.display_name"
+                                @update:model-value="toggleFeature(feature)"
                             />
                         </TableCell>
                         <TableCell>
@@ -118,7 +131,7 @@ const getStrategyBadgeVariant = (strategy: string): 'default' | 'secondary' | 'o
                             <span v-if="feature.strategy === 'percentage'" class="text-sm">
                                 {{ feature.percentage }}%
                             </span>
-                            <span v-else-if="feature.strategy === 'all'" class="text-sm text-green-500">
+                            <span v-else-if="feature.strategy === 'all'" class="text-sm text-green-700 dark:text-green-400">
                                 100%
                             </span>
                             <span v-else class="text-sm text-muted-foreground">
@@ -129,5 +142,5 @@ const getStrategyBadgeVariant = (strategy: string): 'default' | 'secondary' | 'o
                 </TableBody>
             </Table>
         </div>
-    </AuthenticatedLayout>
+    
 </template>

@@ -56,6 +56,16 @@ export function useEchoChannels() {
         isConnected.value = false;
       });
 
+      // The socket may already be up before this component first asks to
+      // connect. Waiting for a 'connected' event that has already fired is
+      // what made this hang for ten seconds and then reject.
+      if (echo.connector.pusher.connection.state === 'connected') {
+        isConnected.value = true;
+        connectionState.value = 'connected';
+        connectionError.value = null;
+        return;
+      }
+
       // Wait for connection to be established
       return new Promise((resolve, reject) => {
         const timeout = setTimeout(() => {

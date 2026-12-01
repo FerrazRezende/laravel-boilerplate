@@ -6,8 +6,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Database, Sun, Moon } from 'lucide-vue-next';
+import { Database, Sun, Moon } from '@lucide/vue';
 import { useDarkMode } from '@/composables/useDarkMode';
+import LanguageSwitcher from '@/components/LanguageSwitcher.vue';
 
 defineProps({
     canResetPassword: Boolean,
@@ -44,7 +45,8 @@ const { isDark, toggleDark } = useDarkMode();
                 </Link>
 
                 <div class="flex items-center gap-2">
-                    <Button variant="ghost" size="icon" @click="toggleDark">
+                    <LanguageSwitcher />
+                    <Button variant="ghost" size="icon" @click="toggleDark" :aria-label="__('Toggle theme')">
                         <Sun v-if="isDark" class="h-5 w-5" />
                         <Moon v-else class="h-5 w-5" />
                     </Button>
@@ -77,8 +79,10 @@ const { isDark, toggleDark } = useDarkMode();
                                 autofocus
                                 autocomplete="email"
                                 :placeholder="__('Enter your email')"
+                                :aria-invalid="!!form.errors.email"
+                                :aria-describedby="form.errors.email ? 'email-error' : undefined"
                             />
-                            <p v-if="form.errors.email" class="text-sm text-destructive">
+                            <p v-if="form.errors.email" id="email-error" role="alert" class="text-sm text-destructive">
                                 {{ form.errors.email }}
                             </p>
                         </div>
@@ -91,9 +95,11 @@ const { isDark, toggleDark } = useDarkMode();
                                 v-model="form.password"
                                 required
                                 autocomplete="current-password"
-                                placeholder="••••••••"
+                                :placeholder="__('Password')"
+                                :aria-invalid="!!form.errors.password"
+                                :aria-describedby="form.errors.password ? 'password-error' : undefined"
                             />
-                            <p v-if="form.errors.password" class="text-sm text-destructive">
+                            <p v-if="form.errors.password" id="password-error" role="alert" class="text-sm text-destructive">
                                 {{ form.errors.password }}
                             </p>
                         </div>

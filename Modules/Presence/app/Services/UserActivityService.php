@@ -37,8 +37,11 @@ final readonly class UserActivityService
     {
         $throttleKey = "user:{$user->id}:page_view_throttle";
 
-        // Only log once per minute
-        if (Redis::exists($throttleKey)) {
+        // SET NX is the lock: two concurrent requests cannot both pass the
+        // check the way an EXISTS-then-SETEX pair allowed them to.
+        $locked = Redis::set($throttleKey, '1', 'EX', 60, 'NX');
+
+        if (! $locked) {
             return;
         }
 
@@ -51,7 +54,5 @@ final readonly class UserActivityService
                 'path' => $path,
             ],
         ]);
-
-        Redis::setex($throttleKey, 60, '1');
     }
 }

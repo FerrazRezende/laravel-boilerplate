@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Session;
 use Inertia\Middleware;
 use Modules\FeatureFlags\Services\FeatureFlagService;
 use Modules\Identity\Models\User;
+use Modules\Presence\Enums\UserStatusEnum;
 use Modules\Presence\Services\UserStatusService;
 use Tighten\Ziggy\Ziggy;
 
@@ -51,7 +52,7 @@ class HandleInertiaRequests extends Middleware
             // Get user's current status
             $statusService = app(UserStatusService::class);
             $statusWithMeta = $statusService->getStatusWithMetadata($user->id);
-            $userStatus = $statusWithMeta ? $statusWithMeta['status'] : 'offline';
+            $userStatus = $statusWithMeta ? $statusWithMeta['status'] : UserStatusEnum::defaultStatus()->value;
         }
 
         // Build impersonation data
@@ -84,7 +85,8 @@ class HandleInertiaRequests extends Middleware
             'activeFeatures' => $activeFeatures,
             // Visitor-facing, so it cannot come from activeFeatures: those are
             // resolved per user and a guest has none. (Ai module)
-            'aiEnabled' => filled(config('ai.providers.'.config('ai.default').'.key')),
+            'aiEnabled' => filled(config('ai.providers.'.config('ai.default').'.key'))
+                && ($user ? in_array('ai', $activeFeatures, true) : app(FeatureFlagService::class)->resolveForGuest('ai')),
             'userPermissions' => $userPermissions,
             'userStatus' => $userStatus,
             'impersonating' => $impersonating,
@@ -96,8 +98,16 @@ class HandleInertiaRequests extends Middleware
                 'location' => $request->url(),
             ],
             'flash' => [
-                'message' => fn () => $request->session()->get('message'),
-                'messageType' => fn () => $request->session()->get('messageType'),
+                // Controllers use three shapes for the same thing: `message`,
+                // `success`/`info`, and the `toast` array. Normalise them here
+                // so the layout can show every one of them.
+                'message' => fn () => $request->session()->get('message')
+                    ?? $request->session()->get('toast.message')
+                    ?? $request->session()->get('success')
+                    ?? $request->session()->get('info'),
+                'messageType' => fn () => $request->session()->get('messageType')
+                    ?? $request->session()->get('toast.type')
+                    ?? ($request->session()->has('success') ? 'success' : ($request->session()->has('info') ? 'info' : null)),
             ],
         ];
     }

@@ -8,17 +8,20 @@ namespace Modules\Identity\Models;
 use App\Traits\HasKsuid;
 use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Modules\Identity\Database\Factories\UserFactory;
 use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable implements HasLocalePreference
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasKsuid, Notifiable;
+    use HasFactory, HasKsuid, Notifiable, SoftDeletes;
 
     use HasRoles {
         hasPermissionTo as protected grantedPermissionTo;
@@ -91,6 +94,18 @@ class User extends Authenticatable implements HasLocalePreference
         return UserFactory::new();
     }
 
+    /**
+     * Every write path — registration, profile, admin create/edit — goes
+     * through the model, so normalising here keeps the stored address in one
+     * shape for the case-insensitive unique index.
+     */
+    protected function email(): Attribute
+    {
+        return Attribute::make(
+            set: fn (string $value): string => strtolower($value),
+        );
+    }
+
     public function getAvatarAttribute(): ?string
     {
         $avatar = $this->attributes['avatar'] ?? null;
@@ -100,8 +115,10 @@ class User extends Authenticatable implements HasLocalePreference
         }
 
         // Serve avatar through the application proxy endpoint
-        // This avoids issues with RustFS presigned URL host mismatches
-        return url("/avatars/{$this->id}");
+        // This avoids issues with RustFS presigned URL host mismatches.
+        // The path hash in the query changes whenever the photo changes, so a
+        // cached URL never outlives the image it points at.
+        return url("/avatars/{$this->id}").'?v='.substr(md5($avatar), 0, 12);
     }
 
     /**
@@ -118,7 +135,7 @@ class User extends Authenticatable implements HasLocalePreference
      */
     public function isActive(): bool
     {
-        return $this->active === true;
+        return $this->active === true && ! $this->trashed();
     }
 
     /**
@@ -141,16 +158,54 @@ class User extends Authenticatable implements HasLocalePreference
      * Whether deactivating or deleting this user would leave nobody able to
      * reach /system. Inactive admins don't count: they cannot sign in.
      */
-    public function isLastActiveAdmin(): bool
+    public function deactivateUnlessLastAdmin(array $attributes = []): bool
     {
-        return $this->is_admin
-            && $this->isActive()
-            && static::query()->activeAdmins()->whereKeyNot($this->getKey())->doesntExist();
+        return $this->withActiveAdminLock(
+            fn () => $this->update([...$attributes, 'active' => false]),
+        );
+    }
+
+    public function deleteUnlessLastAdmin(): bool
+    {
+        return $this->withActiveAdminLock(fn () => $this->delete());
     }
 
     public function scopeActiveAdmins(Builder $query): void
     {
         $query->where('is_admin', true)->where('active', true);
+    }
+
+    /**
+     * Runs the mutation only while every active admin row is locked. Locking
+     * the whole set — not just the others — serialises two admins deleting
+     * themselves at the same time, which would otherwise each see a spare.
+     */
+    private function withActiveAdminLock(callable $callback): bool
+    {
+        return DB::transaction(function () use ($callback): bool {
+            if ($this->isActiveAdminWithNoSpare()) {
+                return false;
+            }
+
+            $callback();
+
+            return true;
+        });
+    }
+
+    private function isActiveAdminWithNoSpare(): bool
+    {
+        if (! $this->is_admin || ! $this->isActive()) {
+            return false;
+        }
+
+        $activeAdmins = static::query()
+            ->activeAdmins()
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->pluck('id');
+
+        return $activeAdmins->count() <= 1;
     }
 
     /**

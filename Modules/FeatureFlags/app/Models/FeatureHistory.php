@@ -37,8 +37,12 @@ class FeatureHistory extends Model
         return $this->belongsTo(FeatureSetting::class, 'feature_setting_id');
     }
 
+    /**
+     * Users are soft-deleted, so the author still exists but must be shown as
+     * inactive rather than disappearing from the audit trail.
+     */
     public function actor(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'actor_id');
+        return $this->belongsTo(User::class, 'actor_id')->withTrashed();
     }
 }

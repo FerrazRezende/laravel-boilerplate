@@ -13,15 +13,11 @@ class UserProfileResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
-        // Get features active for this user
-        $features = [];
+        // One scoped lookup for every flag instead of a call per feature.
         $featureNames = array_keys(config('features.definitions', []));
-
-        foreach ($featureNames as $feature) {
-            if (Feature::for($this->resource)->active($feature)) {
-                $features[] = $feature;
-            }
-        }
+        $features = $featureNames === []
+            ? []
+            : array_keys(array_filter(Feature::for($this->resource)->values($featureNames)));
 
         // Process roles manually to avoid {data: [...]} structure
         $rolesArray = [];

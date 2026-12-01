@@ -1,6 +1,12 @@
 import { ref } from 'vue';
 import { __ } from '@/composables/useLang';
 
+function xsrfToken(): string {
+  const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]+)/);
+
+  return match ? decodeURIComponent(match[1]) : '';
+}
+
 export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
@@ -30,8 +36,10 @@ export function useChat(endpoint: string) {
     pending.value = true;
 
     // The reply is appended to as chunks arrive, so the bubble fills in live.
-    const reply: ChatMessage = { role: 'assistant', content: '' };
-    messages.value.push(reply);
+    // It has to be read back from the array: the object pushed in is the raw
+    // one, and writing to it bypasses Vue's reactive proxy, so nothing redraws.
+    messages.value.push({ role: 'assistant', content: '' });
+    const reply = messages.value[messages.value.length - 1];
 
     try {
       const response = await fetch(endpoint, {
@@ -39,7 +47,7 @@ export function useChat(endpoint: string) {
         headers: {
           'Content-Type': 'application/json',
           Accept: 'text/event-stream',
-          'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '',
+          'X-XSRF-TOKEN': xsrfToken(),
         },
         body: JSON.stringify({
           message: content,

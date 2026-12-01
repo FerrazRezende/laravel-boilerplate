@@ -1,4 +1,5 @@
 import { ref, computed } from 'vue';
+import { useHttp } from '@inertiajs/vue3';
 import type { UserStatus, UserStatusWithMeta } from '../types/user-status';
 import { __ } from '@/composables/useLang';
 
@@ -9,6 +10,7 @@ import { __ } from '@/composables/useLang';
 const currentStatus = ref<UserStatus>('online');
 const isLoading = ref(false);
 const error = ref<string | null>(null);
+const http = useHttp<{ status: UserStatus; message?: string }, UserStatusWithMeta>({ status: 'online' });
 
 /**
  * User Status Composable
@@ -31,7 +33,7 @@ export function useUserStatus() {
    */
   const statusColor = computed(() => {
     const colors: Record<UserStatus, string> = {
-      online: 'text-green-500',
+      online: 'text-green-600 dark:text-green-400',
       away: 'text-yellow-500',
       busy: 'text-red-500',
       offline: 'text-gray-400',
@@ -44,7 +46,7 @@ export function useUserStatus() {
    */
   const statusBgColor = computed(() => {
     const colors: Record<UserStatus, string> = {
-      online: 'bg-green-500',
+      online: 'bg-green-600',
       away: 'bg-yellow-500',
       busy: 'bg-red-500',
       offline: 'bg-gray-400',
@@ -62,22 +64,11 @@ export function useUserStatus() {
     error.value = null;
 
     try {
-      const response = await fetch('/api/user/status', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
-          'Accept': 'application/json',
-        },
-        body: JSON.stringify({ status, message }),
-      });
+      http.status = status;
+      http.message = message;
 
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        throw new Error(data.message || __('Failed to update status'));
-      }
+      const data = await http.post('/api/user/status');
 
-      const data = await response.json();
       currentStatus.value = data.status || status;
       return true;
     } catch (err) {
@@ -103,18 +94,7 @@ export function useUserStatus() {
     error.value = null;
 
     try {
-      const response = await fetch('/api/user/status', {
-        method: 'GET',
-        headers: {
-          'Accept': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(__('Failed to fetch status'));
-      }
-
-      const data: UserStatusWithMeta = await response.json();
+      const data = await http.get('/api/user/status');
       currentStatus.value = data.status;
     } catch (err) {
       error.value = err instanceof Error ? err.message : __('An error occurred');

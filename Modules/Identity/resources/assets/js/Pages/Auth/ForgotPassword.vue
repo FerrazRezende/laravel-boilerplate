@@ -44,8 +44,10 @@ const submit = () => {
                     required
                     autofocus
                     autocomplete="username"
+                                :aria-invalid="!!form.errors.email"
+                                :aria-describedby="form.errors.email ? 'email-error' : undefined"
                 />
-                <p v-if="form.errors.email" class="text-sm text-destructive">
+                <p v-if="form.errors.email" id="email-error" role="alert" class="text-sm text-destructive">
                     {{ form.errors.email }}
                 </p>
             </div>

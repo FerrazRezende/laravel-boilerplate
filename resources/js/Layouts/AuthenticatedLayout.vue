@@ -2,6 +2,8 @@
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import { Button } from '@/components/ui/button';
 import NotificationCenter from '@modules/Identity/resources/assets/js/components/NotificationCenter.vue';
+import LanguageSwitcher from '@/components/LanguageSwitcher.vue';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import StatusPickerDropdown from '@modules/Presence/resources/assets/js/components/StatusPickerDropdown.vue';
 import {
     Sun,
@@ -10,7 +12,8 @@ import {
     PanelLeftClose,
     PanelLeft,
     Layers,
-} from 'lucide-vue-next';
+    Menu,
+} from '@lucide/vue';
 import ImpersonateBanner from '@modules/Permissions/resources/assets/js/components/ImpersonateBanner.vue';
 import ChatBubble from '@modules/Ai/resources/assets/js/components/ChatBubble.vue';
 import { useDarkMode } from '@/composables/useDarkMode';
@@ -20,17 +23,17 @@ import { useUserStatus } from '@modules/Presence/resources/assets/js/composables
 import { ensureOnlinePresenceJoined } from '@modules/Presence/resources/assets/js/composables/useOnlinePresence';
 import { ensureIdleAwayWatching } from '@modules/Presence/resources/assets/js/composables/useIdleAway';
 import { navigation, type NavItem } from '@/lib/navigation';
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { useToast } from '@/composables/useToast';
+import { ref, computed, onMounted, watch } from 'vue';
 import type { UserStatus } from '@modules/Presence/resources/assets/js/types/user-status';
 
-const { setStatus, refreshStatus, currentStatus } = useUserStatus();
-
-// Only set online on first mount if user has no status yet in Redis.
-// On subsequent Inertia navigations the layout remounts, so we check
-// the current status first to avoid overwriting a manual status like "busy".
-const hasInitialized = ref(false);
+const { refreshStatus } = useUserStatus();
 
 onMounted(async () => {
+  // The admin is only looking through the target's eyes: joining presence or
+  // writing a status here would mark someone who never logged in as online.
+  if (impersonating.value?.is_impersonating) return;
+
   // This layout is a component wrapped inside every page rather than an
   // Inertia persistent layout, so it remounts on every navigation. Joining
   // here is safe to repeat: it's a one-time-per-session no-op after the
@@ -39,35 +42,10 @@ onMounted(async () => {
   ensureOnlinePresenceJoined();
   ensureIdleAwayWatching();
 
-  if (!hasInitialized.value) {
-    hasInitialized.value = true;
-    await refreshStatus();
-    // Only set online if user has no active status in Redis
-    if (!currentStatus.value || currentStatus.value === 'offline') {
-      await setStatus('online');
-    }
-  }
-});
-
-// Set status to offline when tab is closed or navigated away
-const handleBeforeUnload = () => {
-  fetch('/api/user/status', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
-    },
-    body: JSON.stringify({ status: 'offline' }),
-    keepalive: true,
-  });
-};
-
-onMounted(() => {
-  window.addEventListener('beforeunload', handleBeforeUnload);
-});
-
-onUnmounted(() => {
-  window.removeEventListener('beforeunload', handleBeforeUnload);
+  // Only read the status the user chose. Forcing "online" here overwrote a
+  // deliberate "offline", and the presence channel already answers whether
+  // the browser is connected.
+  await refreshStatus();
 });
 
 defineProps<{
@@ -96,6 +74,22 @@ const impersonating = computed(() => page.props.impersonating as {
 const { isDark, toggleDark } = useDarkMode();
 const { hasPermission } = usePermissions();
 const collapsed = ref(false);
+const mobileOpen = ref(false);
+const toast = useToast();
+
+let lastFlashMessage: string | null = null;
+watch(
+    () => (page.props as { flash?: { message?: string | null; messageType?: string | null } }).flash,
+    (flash) => {
+        if (!flash?.message || flash.message === lastFlashMessage) return;
+
+        lastFlashMessage = flash.message;
+        const type = flash.messageType ?? 'success';
+        const show = ['success', 'error', 'warning', 'info'].includes(type) ? type : 'success';
+        toast[show as 'success' | 'error' | 'warning' | 'info'](flash.message);
+    },
+    { immediate: true, deep: true },
+);
 
 const visibleNav = computed(() => {
     const user = (page.props.auth as { user?: { is_admin?: boolean } } | undefined)?.user;
@@ -139,11 +133,18 @@ const initials = (name: string): string => {
 <template>
     <Head :title="title" />
 
+    <a
+        href="#main-content"
+        class="sr-only rounded-md bg-primary px-4 py-2 text-primary-foreground focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60]"
+    >
+        {{ __('Skip to content') }}
+    </a>
+
     <div class="flex min-h-screen bg-background">
         <!-- Sidebar -->
         <aside
             :class="[
-                'fixed left-0 top-0 z-40 h-screen border-r border-border bg-card transition-all duration-300 flex flex-col',
+                'fixed left-0 top-0 z-40 hidden h-screen border-r border-border bg-card transition-all duration-300 lg:flex lg:flex-col',
                 collapsed ? 'w-16' : 'w-64',
             ]"
         >
@@ -158,6 +159,8 @@ const initials = (name: string): string => {
                     variant="ghost"
                     size="icon"
                     class="h-9 w-9 shrink-0"
+                    :aria-label="__('Toggle sidebar')"
+                    :aria-expanded="!collapsed"
                     @click="toggleSidebar"
                 >
                     <PanelLeftClose v-if="!collapsed" class="h-4 w-4" />
@@ -220,20 +223,56 @@ const initials = (name: string): string => {
         <!-- Main Content -->
         <ChatBubble v-if="activeFeatures?.includes('ai')" />
 
-        <main :class="['flex-1 transition-all duration-300 flex flex-col', collapsed ? 'ml-16' : 'ml-64']">
+        <main id="main-content" tabindex="-1" :class="['flex-1 transition-all duration-300 flex flex-col', collapsed ? 'lg:ml-16' : 'lg:ml-64']">
             <!-- Impersonate Banner -->
             <ImpersonateBanner
                 v-if="impersonating?.is_impersonating"
                 :user-name="auth.user.name"
             />
             <!-- Header -->
-            <header class="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-background/80 backdrop-blur-sm px-6">
-                <div>
+            <header class="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-background/80 backdrop-blur-sm px-4 sm:px-6">
+                <Sheet v-model:open="mobileOpen">
+                    <SheetTrigger as-child>
+                        <Button variant="ghost" size="icon" class="lg:hidden" :aria-label="__('Menu')">
+                            <Menu class="h-5 w-5" />
+                        </Button>
+                    </SheetTrigger>
+                    <SheetContent side="left" class="w-72 p-0">
+                        <SheetHeader class="border-b border-border px-4 py-4 text-left">
+                            <SheetTitle>{{ __('Menu') }}</SheetTitle>
+                        </SheetHeader>
+                        <nav class="flex-1 space-y-1 overflow-y-auto p-2">
+                            <template v-for="item in visibleNav" :key="item.route">
+                                <p
+                                    v-if="item.section"
+                                    class="px-3 mb-2 mt-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+                                >
+                                    {{ __(item.section) }}
+                                </p>
+                                <Link
+                                    :href="route(item.route)"
+                                    class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors"
+                                    :class="
+                                        isCurrent(item)
+                                            ? 'bg-primary text-primary-foreground'
+                                            : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                                    "
+                                    @click="mobileOpen = false"
+                                >
+                                    <component :is="item.icon" class="h-5 w-5 shrink-0" />
+                                    <span>{{ __(item.label) }}</span>
+                                </Link>
+                            </template>
+                        </nav>
+                    </SheetContent>
+                </Sheet>
+                <div class="min-w-0 flex-1">
                     <slot name="header" />
                 </div>
-                <div class="flex items-center gap-2">
+                <div class="flex shrink-0 items-center gap-1 sm:gap-2">
                     <NotificationCenter />
-                    <Button variant="ghost" size="icon" @click="toggleDark">
+                    <LanguageSwitcher />
+                    <Button variant="ghost" size="icon" :aria-label="__('Toggle theme')" @click="toggleDark">
                         <Sun v-if="isDark" class="h-5 w-5" />
                         <Moon v-else class="h-5 w-5" />
                     </Button>

@@ -2,6 +2,8 @@
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+
+defineOptions({ layout: AuthenticatedLayout });
 import { __ } from '@/composables/useLang';
 import {
     Table,
@@ -22,8 +24,10 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Plus, Pencil, Trash2, Search, Info } from 'lucide-vue-next';
+import { Plus, Pencil, Trash2, Search, Info } from '@lucide/vue';
 import { useToast } from 'vue-toastification';
+import { useServerError } from '@/composables/useServerError';
+import Pagination from '@/components/Pagination.vue';
 
 interface Permission {
     id: number;
@@ -43,14 +47,23 @@ interface Role {
     updated_at: string;
 }
 
+interface RolesPagination {
+    links: { url: string | null; label: string; active: boolean }[];
+    current_page: number;
+    last_page: number;
+}
+
 interface Props {
     permissions: Permission[];
     roles: Role[];
+    rolesPagination: RolesPagination;
+    can: { manageRoles: boolean };
 }
 
 const props = defineProps<Props>();
 
 const toast = useToast();
+const errorMessage = useServerError();
 
 const searchRoles = ref('');
 
@@ -107,8 +120,8 @@ const deleteRole = (): void => {
             showDeleteRoleDialog.value = false;
             toast.success(__('Role deleted successfully'));
         },
-        onError: () => {
-            toast.error(__('Error deleting role. Please try again.'));
+        onError: (errors) => {
+            toast.error(errorMessage(errors, __('Error deleting role. Please try again.')));
         },
     });
 };
@@ -119,15 +132,14 @@ const pageTitle = computed(() => __('Permissions'));
 <template>
     <Head :title="pageTitle" />
 
-    <AuthenticatedLayout :auth="$page.props.auth">
-        <template #header>
+        <div class="mb-6">
             <h2 class="text-2xl font-semibold text-foreground">
                 {{ __('Permissions') }}
             </h2>
             <p class="text-sm text-muted-foreground mt-1">
                 {{ __('Manage system roles and permissions') }}
             </p>
-        </template>
+        </div>
 
         <div class="space-y-6">
             <!-- Roles Section -->
@@ -142,7 +154,7 @@ const pageTitle = computed(() => __('Permissions'));
                             class="pl-9"
                         />
                     </div>
-                    <Link :href="route('system.roles.create')">
+                    <Link v-if="can.manageRoles" :href="route('system.roles.create')">
                         <Button>
                             <Plus class="w-4 h-4 mr-2" />
                             {{ __('New Role') }}
@@ -192,12 +204,12 @@ const pageTitle = computed(() => __('Permissions'));
                                     {{ role.users_count }}
                                 </TableCell>
                                 <TableCell>
-                                    <div class="flex items-center gap-1">
+                                    <div v-if="can.manageRoles" class="flex items-center gap-1">
                                         <Link :href="route('system.roles.edit', role.id)">
                                             <Button
                                                 variant="ghost"
                                                 size="icon"
-                                                :title="__('Edit')"
+                                                :title="__('Edit')" :aria-label="__('Edit')"
                                             >
                                                 <Pencil class="w-4 h-4" />
                                             </Button>
@@ -205,7 +217,7 @@ const pageTitle = computed(() => __('Permissions'));
                                         <Button
                                             variant="ghost"
                                             size="icon"
-                                            :title="__('Delete')"
+                                            :title="__('Delete')" :aria-label="__('Delete')"
                                             :disabled="role.users_count > 0"
                                             @click="openDeleteRoleDialog(role)"
                                         >
@@ -222,6 +234,12 @@ const pageTitle = computed(() => __('Permissions'));
                         </TableBody>
                     </Table>
                 </div>
+
+                <Pagination
+                    :links="rolesPagination.links"
+                    :current-page="rolesPagination.current_page"
+                    :last-page="rolesPagination.last_page"
+                />
             </div>
 
             <!-- Permissions Reference Section -->
@@ -281,5 +299,5 @@ const pageTitle = computed(() => __('Permissions'));
                 </DialogFooter>
             </DialogContent>
         </Dialog>
-    </AuthenticatedLayout>
+    
 </template>

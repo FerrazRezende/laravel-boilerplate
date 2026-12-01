@@ -3,14 +3,14 @@ import { Head, Link } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { useLang, __ } from '@/composables/useLang';
+import { __ } from '@/composables/useLang';
+import LanguageSwitcher from '@/components/LanguageSwitcher.vue';
 import ChatPanel from '@modules/Ai/resources/assets/js/components/ChatPanel.vue';
 import { useDarkMode } from '@/composables/useDarkMode';
 import {
     Database,
     Key,
     Zap,
-    Globe,
     Server,
     Shield,
     Workflow,
@@ -21,15 +21,13 @@ import {
     Copy,
     Check,
     ArrowRight,
-} from 'lucide-vue-next';
+} from '@lucide/vue';
 
 defineProps({
     canLogin: Boolean,
     canRegister: Boolean,
 });
 
-const { availableLocales, currentLocale, setLocale } = useLang();
-const showLangMenu = ref(false);
 const { isDark, toggleDark } = useDarkMode();
 
 const installCommand = 'boilerplate new meu-app';
@@ -121,30 +119,9 @@ const features = [
                 </nav>
 
                 <div class="flex items-center gap-1.5">
-                    <div class="relative">
-                        <Button variant="ghost" size="icon" @click="showLangMenu = !showLangMenu" :title="__('Change language')">
-                            <Globe class="h-5 w-5" />
-                        </Button>
+                    <LanguageSwitcher />
 
-                        <div
-                            v-if="showLangMenu"
-                            class="absolute right-0 top-full mt-2 w-40 rounded-lg border border-border bg-popover p-1 shadow-lg"
-                            @click.outside="showLangMenu = false"
-                        >
-                            <button
-                                v-for="lang in availableLocales"
-                                :key="lang.code"
-                                @click="setLocale(lang.code); showLangMenu = false"
-                                class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-popover-foreground transition-colors hover:bg-accent"
-                                :class="{ 'bg-accent': currentLocale?.code === lang.code }"
-                            >
-                                <span>{{ lang.flag }}</span>
-                                <span>{{ lang.label }}</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <Button variant="ghost" size="icon" @click="toggleDark" :title="__('Toggle theme')">
+                    <Button variant="ghost" size="icon" @click="toggleDark" :title="__('Toggle theme')" :aria-label="__('Toggle theme')">
                         <Sun v-if="isDark" class="h-5 w-5" />
                         <Moon v-else class="h-5 w-5" />
                     </Button>

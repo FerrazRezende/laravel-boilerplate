@@ -369,5 +369,15 @@
     "Go to dashboard": "Ir para o painel",
     "internal Laravel starter kit": "kit inicial interno em Laravel",
     "Sign out": "Sair",
-    "The last active admin cannot be deactivated or deleted.": "O último administrador ativo não pode ser desativado nem excluído."
+    "The last active admin cannot be deactivated or deleted.": "O último administrador ativo não pode ser desativado nem excluído.",
+    "Previous": "Anterior",
+    "Next": "Próxima",
+    "Page :current of :last": "Página :current de :last",
+    "Welcome, :name!": "Bem-vindo, :name!",
+    "Close": "Fechar",
+    "Back": "Voltar",
+    "Toggle sidebar": "Alternar barra lateral",
+    "Skip to content": "Ir para o conteúdo",
+    "Stop impersonating": "Encerrar personificação",
+    "Menu": "Menu"
 }

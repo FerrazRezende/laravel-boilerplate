@@ -216,6 +216,64 @@ sort($modules);
 
 echo "\nAchatando ".count($modules).' módulos: '.implode(', ', $modules)."\n\n";
 
+// Everything that can make the conversion fail is checked here, before the first
+// file moves, so a refusal leaves the project exactly as it was.
+
+if (is_file('MODULES.md')) {
+    fail('MODULES.md ainda existe. Rode scripts/strip-repo-docs.php antes: ele apaga o scripts/ junto com este script.');
+}
+
+// The rewrite leaves imports unsorted and some unused, and only Pint fixes that.
+if (! is_file('vendor/bin/pint')) {
+    fail('vendor/bin/pint ausente. Rode composer install antes do to-mvc: sem o Pint o projeto plano sai com dezenas de arquivos fora do estilo.');
+}
+
+// The bulk move is convention-driven and silently drops what it does not know.
+// These checks make "does not know" loud instead.
+foreach ($modules as $module) {
+    $known = ["{$module}ServiceProvider.php", 'EventServiceProvider.php', 'RouteServiceProvider.php'];
+
+    foreach (glob("Modules/{$module}/app/Providers/*.php") as $provider) {
+        $name = basename($provider);
+        $hasBehaviour = $name !== 'RouteServiceProvider.php'
+            && $name !== 'EventServiceProvider.php'
+            && $module !== 'FeatureFlags'
+            && preg_match('/^\s*(public|protected) function (boot|register)\(/m', file_get_contents($provider)) === 1;
+
+        if (! in_array($name, $known, true) || $hasBehaviour) {
+            fail("{$provider} tem comportamento que o to-mvc descartaria (provider fora do padrão, ou boot()/register() com código). Mova a lógica para app/Providers e trate-a aqui.");
+        }
+    }
+
+    foreach (glob("Modules/{$module}/routes/*.php") as $routeFile) {
+        if (! in_array(basename($routeFile), ['web.php', 'api.php', 'auth.php'], true)) {
+            fail("{$routeFile}: o to-mvc só trata web.php, api.php e auth.php.");
+        }
+    }
+
+    $config = "Modules/{$module}/config/config.php";
+
+    if ($module !== 'FeatureFlags' && is_file($config) && substr_count(file_get_contents($config), '=>') > 1) {
+        fail("{$config} tem chaves além de 'name', e o to-mvc as descartaria.");
+    }
+}
+
+foreach (['en', 'pt', 'es'] as $locale) {
+    $seen = is_file("lang/{$locale}.json") ? readJson("lang/{$locale}.json") : [];
+
+    foreach ($modules as $module) {
+        $file = "Modules/{$module}/lang/{$locale}.json";
+
+        foreach (is_file($file) ? readJson($file) : [] as $key => $value) {
+            if (array_key_exists($key, $seen) && $seen[$key] !== $value) {
+                fail("chave de tradução conflitante em {$locale}: \"{$key}\" ({$module})");
+            }
+
+            $seen[$key] = $value;
+        }
+    }
+}
+
 // ------------------------------------------------- providers (before moves)
 
 // The 3 providers per module are nwidart scaffolding with exactly three pieces
@@ -332,7 +390,7 @@ foreach ($modules as $module) {
 
     [$uses, $body] = splitRoutesFile($file);
     $routeUses = array_merge($routeUses, $uses);
-    $routeBodies[] = "// ---- {$module}\n\n{$body}";
+    $routeBodies[] = $body;
 }
 
 if ($routeBodies === []) {
@@ -483,16 +541,21 @@ $docPaths = [
     '#(?<![A-Za-z0-9_])Modules/[A-Za-z0-9_]+/resources/assets/js/#' => 'resources/js/',
     // `<Name>` included: docs write the path as a placeholder as often as not.
     '#(?<![A-Za-z0-9_])Modules/(?:[A-Za-z0-9_]+|<Name>)/(app|config|database|lang|routes|tests)/#' => '$1/',
+    // Wildcard globs ("Modules/*/lang") in the coverage test keep working once
+    // every module's lang/ is merged into the root one. The resources rule
+    // stops at /assets so the app.js module glob is left for its own step.
+    '#(?<![A-Za-z0-9_])Modules/\*/(app|config|database|lang|routes|tests)\b#' => '$1',
+    '#(?<![A-Za-z0-9_])Modules/\*/(resources)(?!/assets)#' => '$1',
 ];
 
 $rewritten = 0;
 foreach ([...$sources, ...$docs] as $file) {
     $original = file_get_contents($file);
 
-    // Docs spell the paths out; code refers to them as namespaces and imports.
-    $updated = in_array($file, $docs, true)
-        ? preg_replace(array_keys($docPaths), array_values($docPaths), $original)
-        : preg_replace('#@modules/[A-Za-z0-9_]+/resources/assets/js/#', '@/', $original);
+    // Docs and moved tests spell the same paths out; the `@modules/` JS alias
+    // flattens to `@/`.
+    $updated = preg_replace(array_keys($docPaths), array_values($docPaths), $original);
+    $updated = preg_replace('#@modules/[A-Za-z0-9_]+/resources/assets/js/#', '@/', $updated);
 
     $updated = preg_replace(array_keys($patterns), array_values($patterns), $updated);
 
@@ -554,24 +617,37 @@ replaceOrFail('app/Http/Middleware/ShareTranslationsMiddleware.php', <<<'PHP'
      */
     private function mergedTranslations(string $locale): array
     {
-        $translations = [];
-
-        $rootFile = lang_path("{$locale}.json");
-        if (file_exists($rootFile)) {
-            $translations = json_decode(file_get_contents($rootFile), true) ?? [];
-        }
+        $files = [lang_path("{$locale}.json")];
 
         foreach (Module::allEnabled() as $module) {
-            $moduleFile = $module->getPath().'/lang/'.$locale.'.json';
-            if (file_exists($moduleFile)) {
-                $translations = array_merge(
-                    $translations,
-                    json_decode(file_get_contents($moduleFile), true) ?? [],
-                );
-            }
+            $files[] = $module->getPath().'/lang/'.$locale.'.json';
         }
 
-        return $translations;
+        // The fingerprint makes a language file edit invalidate its cached
+        // dictionary without needing a deploy-time cache clear.
+        $fingerprint = md5(implode('|', array_map(
+            fn (string $file) => is_file($file) ? $file.':'.filemtime($file).':'.filesize($file) : $file,
+            $files,
+        )));
+
+        return Cache::remember(
+            "inertia.translations.{$locale}.{$fingerprint}",
+            now()->addHour(),
+            function () use ($files): array {
+                $translations = [];
+
+                foreach ($files as $file) {
+                    if (is_file($file)) {
+                        $translations = array_merge(
+                            $translations,
+                            json_decode(file_get_contents($file), true) ?? [],
+                        );
+                    }
+                }
+
+                return $translations;
+            },
+        );
     }
 PHP, <<<'PHP'
     /**
@@ -582,13 +658,33 @@ PHP, <<<'PHP'
      */
     private function mergedTranslations(string $locale): array
     {
-        $file = lang_path("{$locale}.json");
+        $files = [lang_path("{$locale}.json")];
 
-        if (! file_exists($file)) {
-            return [];
-        }
+        // The fingerprint makes a language file edit invalidate its cached
+        // dictionary without needing a deploy-time cache clear.
+        $fingerprint = md5(implode('|', array_map(
+            fn (string $file) => is_file($file) ? $file.':'.filemtime($file).':'.filesize($file) : $file,
+            $files,
+        )));
 
-        return json_decode(file_get_contents($file), true) ?? [];
+        return Cache::remember(
+            "inertia.translations.{$locale}.{$fingerprint}",
+            now()->addHour(),
+            function () use ($files): array {
+                $translations = [];
+
+                foreach ($files as $file) {
+                    if (is_file($file)) {
+                        $translations = array_merge(
+                            $translations,
+                            json_decode(file_get_contents($file), true) ?? [],
+                        );
+                    }
+                }
+
+                return $translations;
+            },
+        );
     }
 PHP);
 
@@ -627,7 +723,7 @@ JS);
     file_put_contents($entry, $contents);
 }
 
-replaceOrFail('vite.config.js', "\n            '@modules': path.resolve(__dirname, './Modules'),", '');
+replaceOrFail('vite.config.js', "\n            '@modules': path.resolve(import.meta.dirname, './Modules'),", '');
 
 replaceOrFail('phpunit.xml', "\n            <directory>Modules/*/tests/Unit</directory>", '');
 replaceOrFail('phpunit.xml', "\n            <directory>Modules/*/tests/Feature</directory>", '');
@@ -720,15 +816,11 @@ foreach ($docSwaps as [$doc, $heading, $stub]) {
 // strands a few now-unused ones, so the tree needs a formatting pass. Running
 // it over everything is safe here precisely because the modular tree it came
 // from was Pint-clean.
-if (is_file('vendor/bin/pint')) {
-    step('formatando com o Pint');
-    exec('vendor/bin/pint --quiet 2>&1', $pintOutput, $pintStatus);
+step('formatando com o Pint');
+exec('vendor/bin/pint --quiet 2>&1', $pintOutput, $pintStatus);
 
-    if ($pintStatus !== 0) {
-        fail("o Pint falhou:\n".implode("\n", $pintOutput));
-    }
-} else {
-    step('vendor/bin/pint ausente — rode o Pint depois do composer install');
+if ($pintStatus !== 0) {
+    fail("o Pint falhou:\n".implode("\n", $pintOutput));
 }
 
 // This script and its test are tooling for producing the flat flavour, not

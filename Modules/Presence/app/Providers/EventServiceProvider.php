@@ -3,21 +3,17 @@
 namespace Modules\Presence\Providers;
 
 use Illuminate\Foundation\Support\Providers\EventServiceProvider as ServiceProvider;
-use Modules\Presence\Events\UserStatusUpdatedEvent;
-use Modules\Presence\Listeners\CacheUserStatusListener;
 
 class EventServiceProvider extends ServiceProvider
 {
     /**
-     * The event handler mappings for the application.
+     * The controller already persists the status before broadcasting; a
+     * queued listener writing it again raced a later choice and could
+     * resurrect a stale status.
      *
      * @var array<string, array<int, string>>
      */
-    protected $listen = [
-        UserStatusUpdatedEvent::class => [
-            CacheUserStatusListener::class,
-        ],
-    ];
+    protected $listen = [];
 
     /**
      * Indicates if events should be discovered.

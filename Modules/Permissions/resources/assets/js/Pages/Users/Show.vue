@@ -3,7 +3,10 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { __ } from '@/composables/useLang';
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue';
 import { useToast } from 'vue-toastification';
+import { useServerError } from '@/composables/useServerError';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+
+defineOptions({ layout: AuthenticatedLayout });
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,7 +18,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
-import { ArrowLeft, Shield, ShieldCheck, Key, Loader2, Activity, User } from 'lucide-vue-next';
+import { ArrowLeft, Shield, ShieldCheck, Key, Loader2, Activity, User } from '@lucide/vue';
 import PvTabs from '@/components/ui/pv-tabs/PvTabs.vue';
 import PvTabsContent from '@/components/ui/pv-tabs/PvTabsContent.vue';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -54,7 +57,7 @@ interface PaginatedActivities {
 }
 
 interface UserProfile {
-    id: number;
+    id: string;
     name: string;
     email: string;
     avatar?: string;
@@ -74,9 +77,11 @@ const props = defineProps<{
     user: UserProfile;
     allRoles?: AllRole[];
     allPermissions?: Permission[];
+    can: { assignAccess: boolean };
 }>();
 
 const toast = useToast();
+const errorMessage = useServerError();
 const activeTab = ref('info');
 const isSavingPermissions = ref(false);
 
@@ -94,7 +99,7 @@ const effectiveStatus = computed<UserStatus>(() => (isOnline.value ? userStatus.
 
 const statusRingColor = computed(() => {
   const colors: Record<UserStatus, string> = {
-    online: 'ring-green-500',
+    online: 'ring-green-600',
     away: 'ring-yellow-500',
     busy: 'ring-red-500',
     offline: 'ring-gray-300',
@@ -188,8 +193,9 @@ const currentRoleId = computed(() => {
     return userRoles.length > 0 ? userRoles[0].id : null;
 });
 
-// Use "none" for "no role" selection
-const selectedRoleId = ref<number | string>(currentRoleId.value ?? 'none');
+// Use "none" for "no role" selection; strings keep the Select's initial
+// value equal to the option values, which are rendered as strings.
+const selectedRoleId = ref<string>(currentRoleId.value !== null ? String(currentRoleId.value) : 'none');
 
 // Direct permissions (not from role)
 const directPermissions = props.user.direct_permissions ?? [];
@@ -320,7 +326,7 @@ const togglePermission = (permId: number): void => {
 const updateRole = (): void => {
     router.put(
         route('system.users.role.update', props.user.id),
-        { role_id: selectedRoleId.value === 'none' ? null : selectedRoleId.value },
+        { role_id: selectedRoleId.value === 'none' ? null : Number(selectedRoleId.value) },
         {
             onSuccess: () => {
                 toast.success(__('Role updated successfully'));
@@ -331,8 +337,8 @@ const updateRole = (): void => {
                     preserveState: false,
                 });
             },
-            onError: () => {
-                toast.error(__('Error updating role. Please try again.'));
+            onError: (errors) => {
+                toast.error(errorMessage(errors, __('Error updating role. Please try again.')));
             },
         }
     );
@@ -357,8 +363,8 @@ const syncPermissions = (): void => {
                     preserveState: false,
                 });
             },
-            onError: () => {
-                toast.error(__('Error syncing permissions. Please try again.'));
+            onError: (errors) => {
+                toast.error(errorMessage(errors, __('Error syncing permissions. Please try again.')));
             },
             onFinish: () => {
                 isSavingPermissions.value = false;
@@ -391,11 +397,10 @@ const userInitials = computed(() => {
 <template>
     <Head :title="__('Profile: :name', { name: user.name })" />
 
-    <AuthenticatedLayout :auth="$page.props.auth">
-        <template #header>
+        <div class="mb-6">
             <div class="flex items-center gap-4">
                 <Link :href="route('system.users.index')">
-                    <Button variant="ghost" size="icon">
+                    <Button variant="ghost" size="icon" :aria-label="__('Back')">
                         <ArrowLeft class="w-4 h-4" />
                     </Button>
                 </Link>
@@ -407,16 +412,16 @@ const userInitials = computed(() => {
                         </AvatarFallback>
                     </Avatar>
                     <div>
-                        <h2 class="text-2xl font-semibold text-foreground">
+                        <h2 class="break-words text-2xl font-semibold text-foreground">
                             {{ user.name }}
                         </h2>
-                        <p class="text-sm text-muted-foreground mt-1">
+                        <p class="break-all text-sm text-muted-foreground mt-1">
                             {{ user.email }}
                         </p>
                     </div>
                 </div>
             </div>
-        </template>
+        </div>
 
         <div>
             <PvTabs v-model="activeTab" :tabs="tabs">
@@ -493,7 +498,7 @@ const userInitials = computed(() => {
                 <PvTabsContent value="roles" :active-tab="activeTab">
                     <div class="grid gap-6 md:grid-cols-1">
                         <!-- User's role -->
-                        <Card>
+                        <Card v-if="can.assignAccess">
                             <CardHeader>
                                 <CardTitle class="flex items-center gap-2">
                                     <Shield class="w-5 h-5" />
@@ -514,14 +519,14 @@ const userInitials = computed(() => {
                                             <SelectItem
                                                 v-for="role in allRoles ?? []"
                                                 :key="role.id"
-                                                :value="role.id"
+                                                :value="String(role.id)"
                                             >
                                                 {{ role.name }}
                                             </SelectItem>
                                         </SelectContent>
                                     </Select>
                                     <Button
-                                        :disabled="selectedRoleId === (currentRoleId ?? 'none')"
+                                        :disabled="selectedRoleId === (currentRoleId !== null ? String(currentRoleId) : 'none')"
                                         @click="updateRole"
                                     >
                                         <ShieldCheck class="w-4 h-4 mr-2" />
@@ -540,7 +545,7 @@ const userInitials = computed(() => {
                         </Card>
 
                         <!-- All system permissions -->
-                        <Card>
+                        <Card v-if="can.assignAccess">
                             <CardHeader>
                                 <CardTitle class="flex items-center gap-2">
                                     <Key class="w-5 h-5" />
@@ -639,7 +644,7 @@ const userInitials = computed(() => {
                         </CardHeader>
                         <CardContent>
                             <UserActivityTimeline
-                                :user-id="String(user.id)"
+                                :user-id="user.id"
                                 :activities="activities"
                                 :loading="isLoadingActivities"
                                 :has-more-pages="activitiesCurrentPage < activitiesLastPage"
@@ -650,5 +655,5 @@ const userInitials = computed(() => {
                 </PvTabsContent>
             </PvTabs>
         </div>
-    </AuthenticatedLayout>
+    
 </template>

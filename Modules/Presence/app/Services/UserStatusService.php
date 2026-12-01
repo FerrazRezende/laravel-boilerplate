@@ -20,8 +20,6 @@ use Modules\Presence\Enums\UserStatusEnum;
  */
 final readonly class UserStatusService
 {
-    private const int STATUS_TTL = 300; // 5 minutes
-
     public function setOnline(User $user): void
     {
         $this->setStatus($user, UserStatusEnum::ONLINE);
@@ -34,7 +32,10 @@ final readonly class UserStatusService
     {
         $previousStatus = $this->getStatus($user);
 
-        Redis::setex("user:{$user->id}:status", self::STATUS_TTL, json_encode([
+        // No TTL: the chosen status must survive until the user changes it,
+        // not silently fall back to online after five minutes. Whether they
+        // are actually connected is answered live by the presence channel.
+        Redis::set("user:{$user->id}:status", json_encode([
             'status' => $status->value,
             'updated_at' => now()->toIso8601String(),
         ]));
@@ -50,25 +51,33 @@ final readonly class UserStatusService
         $data = Redis::get("user:{$user->id}:status");
 
         if ($data === false || $data === null) {
-            return UserStatusEnum::ONLINE;
+            return UserStatusEnum::defaultStatus();
         }
 
         return UserStatusEnum::from(json_decode($data, true)['status']);
     }
 
     /**
+     * One MGET for the whole list instead of one GET per row.
+     *
      * @param  array<int>  $userIds
      * @return array<int, string>
      */
     public function getMultipleStatuses(array $userIds): array
     {
+        if ($userIds === []) {
+            return [];
+        }
+
+        $keys = array_map(fn ($userId) => "user:{$userId}:status", $userIds);
+        $values = Redis::mget($keys);
         $statuses = [];
 
-        foreach ($userIds as $userId) {
-            $data = Redis::get("user:{$userId}:status");
-            $statuses[$userId] = $data !== false && $data !== null
+        foreach ($userIds as $index => $userId) {
+            $data = $values[$index] ?? null;
+            $statuses[$userId] = $data !== null
                 ? json_decode($data, true)['status']
-                : UserStatusEnum::ONLINE->value;
+                : UserStatusEnum::defaultStatus()->value;
         }
 
         return $statuses;

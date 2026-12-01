@@ -6,6 +6,8 @@ namespace Modules\Permissions\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
@@ -18,6 +20,7 @@ use Modules\Permissions\Http\Requests\UpdateUserRequest;
 use Modules\Permissions\Http\Requests\UpdateUserRoleRequest;
 use Modules\Permissions\Http\Resources\SystemUserResource;
 use Modules\Presence\Services\UserActivityService;
+use Modules\Presence\Services\UserStatusService;
 use Modules\Profile\Http\Resources\UserProfileResource;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -29,6 +32,7 @@ class UserController extends Controller
      */
     public function index(Request $request)
     {
+        Gate::authorize('viewAny', User::class);
         $search = $request->input('search');
 
         $users = User::with('roles', 'permissions')
@@ -36,14 +40,27 @@ class UserController extends Controller
             ->orderBy('name')
             ->paginate(20);
 
+        // One MGET for the whole page instead of one Redis GET per resource.
+        $statuses = app(UserStatusService::class)->getMultipleStatuses($users->pluck('id')->all());
+        $users->through(fn (User $user) => $user->setAttribute(
+            'presence_status',
+            $statuses[$user->id],
+        ));
+
         if ($request->wantsJson()) {
             return SystemUserResource::collection($users);
         }
 
         return Inertia::render('Users/Index', [
-            'users' => SystemUserResource::collection($users)->toArray($request),
+            'users' => SystemUserResource::collection($users)->response()->getData(true),
             'allRoles' => Role::orderBy('name')->get(['id', 'name']),
             'filters' => ['search' => $search],
+            'can' => [
+                'create' => $request->user()->can('create', User::class),
+                'update' => $request->user()->can('update', $request->user()),
+                'delete' => $request->user()->can('delete', $request->user()),
+                'assignAccess' => $request->user()->can('assignAccess', User::class),
+            ],
         ]);
     }
 
@@ -65,9 +82,9 @@ class UserController extends Controller
         }
 
         // The password above is random and never shared; the user sets their own
-        // through this link. Uses the reset broker's token but its own mail, so
-        // an invitation does not read as a "reset" for an account they never used.
-        $user->notify(new UserInvitation(Password::createToken($user)));
+        // through this link. The invitation broker keeps its own expiry instead
+        // of borrowing the 60-minute password reset one.
+        $this->issueInvitation($user, send: true);
 
         if ($request->wantsJson()) {
             return new SystemUserResource($user->load('roles', 'permissions'));
@@ -81,7 +98,8 @@ class UserController extends Controller
      */
     public function show(Request $request, User $user)
     {
-        $user->load(['roles.permissions', 'permissions']);
+        Gate::authorize('view', $user);
+        $this->loadUserAccess($user);
 
         if ($request->wantsJson()) {
             return new UserProfileResource($user);
@@ -91,6 +109,7 @@ class UserController extends Controller
             'user' => (new UserProfileResource($user))->toArray($request),
             'allRoles' => Role::orderBy('name')->get(['id', 'name']),
             'allPermissions' => Permission::orderBy('name')->get(['id', 'name']),
+            'can' => ['assignAccess' => $request->user()->can('assignAccess', User::class)],
         ]);
     }
 
@@ -99,11 +118,17 @@ class UserController extends Controller
      */
     public function update(UpdateUserRequest $request, User $user)
     {
-        if ($request->has('active') && ! $request->boolean('active') && $user->isLastActiveAdmin()) {
-            return $this->lastAdminResponse($request);
-        }
+        $attributes = $request->validated();
 
-        $user->update($request->validated());
+        if ($request->has('active') && ! $request->boolean('active')) {
+            unset($attributes['active']);
+
+            if (! $user->deactivateUnlessLastAdmin($attributes)) {
+                return $this->lastAdminResponse($request);
+            }
+        } else {
+            $user->update($attributes);
+        }
 
         if ($request->wantsJson()) {
             return new SystemUserResource($user->load('roles', 'permissions'));
@@ -118,14 +143,16 @@ class UserController extends Controller
     public function updateRole(UpdateUserRoleRequest $request, User $user)
     {
         // Remove all existing roles and assign the new one (if provided)
-        $user->syncRoles([]);
+        DB::transaction(function () use ($request, $user) {
+            $user->syncRoles([]);
 
-        if ($request->has('role_id')) {
-            $user->assignRole($request->validated('role_id'));
-        }
+            if ($request->has('role_id')) {
+                $user->assignRole($request->validated('role_id'));
+            }
+        });
 
         // Reload relationships
-        $user->load(['roles.permissions', 'permissions']);
+        $this->loadUserAccess($user);
 
         if ($request->wantsJson()) {
             return new UserProfileResource($user);
@@ -139,15 +166,20 @@ class UserController extends Controller
      */
     public function syncPermissions(SyncDirectPermissionsRequest $request, User $user)
     {
-        // Sync direct permissions only (role permissions are kept)
-        $user->syncPermissions($request->validated('permissions', []));
+        $denied = array_values(array_map('intval', $request->validated('denied_permissions', [])));
+        $direct = array_values(array_diff(
+            array_map('intval', $request->validated('permissions', [])),
+            $denied,
+        ));
 
-        // Sync denied permissions (explicitly revoked from role)
-        $user->denied_permissions = $request->validated('denied_permissions', []);
-        $user->save();
+        DB::transaction(function () use ($user, $direct, $denied) {
+            $user->syncPermissions($direct);
+
+            $user->forceFill(['denied_permissions' => $denied])->save();
+        });
 
         // Reload relationships
-        $user->load(['roles.permissions', 'permissions']);
+        $this->loadUserAccess($user);
 
         if ($request->wantsJson()) {
             return new UserProfileResource($user);
@@ -161,12 +193,12 @@ class UserController extends Controller
      */
     public function destroy(Request $request, User $user)
     {
-        if ($user->isLastActiveAdmin()) {
-            return $this->lastAdminResponse($request);
-        }
+        Gate::authorize('delete', $user);
 
         // Deactivate instead of deleting
-        $user->update(['active' => false]);
+        if (! $user->deactivateUnlessLastAdmin()) {
+            return $this->lastAdminResponse($request);
+        }
 
         if ($request->wantsJson()) {
             return response()->json(['message' => __('User deactivated successfully')]);
@@ -176,10 +208,29 @@ class UserController extends Controller
     }
 
     /**
+     * Re-send the invitation, or hand the admin a fresh link to deliver
+     * themselves when mail is down.
+     */
+    public function resendInvitation(Request $request, User $user)
+    {
+        Gate::authorize('update', $user);
+        $request->validate(['send' => ['nullable', 'boolean']]);
+
+        $url = $this->issueInvitation($user, $request->boolean('send', true));
+
+        if ($request->wantsJson()) {
+            return response()->json(['url' => $url]);
+        }
+
+        return redirect()->back()->with('invitation_url', $url);
+    }
+
+    /**
      * Get activities for the specified user.
      */
     public function activities(Request $request, User $user, UserActivityService $activityService)
     {
+        Gate::authorize('view', $user);
         $perPage = min(max($request->integer('per_page', 20), 1), 100);
 
         $activities = $activityService->getUserActivities($user, $perPage);
@@ -191,6 +242,27 @@ class UserController extends Controller
             'per_page' => $activities->perPage(),
             'total' => $activities->total(),
         ]);
+    }
+
+    private function loadUserAccess(User $user): void
+    {
+        $user->load([
+            'roles' => fn ($query) => $query->withCount('users'),
+            'roles.permissions',
+            'permissions',
+        ]);
+    }
+
+    private function issueInvitation(User $user, bool $send): string
+    {
+        $token = Password::broker('invitations')->createToken($user);
+        $url = UserInvitation::url($token, $user->email);
+
+        if ($send) {
+            $user->notify(new UserInvitation($token));
+        }
+
+        return $url;
     }
 
     private function lastAdminResponse(Request $request)

@@ -10,6 +10,7 @@ use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Modules\FeatureFlags\Http\Middleware\EnsureFeatureIsEnabled;
 use Modules\Identity\Http\Middleware\EnsureUserIsActive;
 use Modules\Identity\Http\Middleware\EnsureUserIsAdmin;
+use Modules\Permissions\Http\Middleware\EndStaleImpersonation;
 use Modules\Presence\Http\Middleware\TrackUserPresence;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -33,6 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             EnsureUserIsActive::class,
+            EndStaleImpersonation::class,
             HandleInertiaRequests::class,
             SetLocaleMiddleware::class,
             ShareTranslationsMiddleware::class,

@@ -3,6 +3,8 @@
 namespace Modules\Profile\Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Modules\Identity\Models\User;
 use Tests\TestCase;
 
@@ -76,7 +78,7 @@ class ProfileTest extends TestCase
             ->assertRedirect('/');
 
         $this->assertGuest();
-        $this->assertNull($user->fresh());
+        $this->assertSoftDeleted('users', ['id' => $user->id]);
     }
 
     public function test_correct_password_must_be_provided_to_delete_account(): void
@@ -95,5 +97,49 @@ class ProfileTest extends TestCase
             ->assertRedirect('/profile');
 
         $this->assertNotNull($user->fresh());
+    }
+
+    public function test_avatar_url_changes_when_the_photo_changes(): void
+    {
+        $user = User::factory()->create(['avatar' => 'avatars/first.png']);
+        $first = $user->avatar;
+
+        $user->update(['avatar' => 'avatars/second.png']);
+
+        $this->assertNotSame($first, $user->fresh()->avatar);
+        $this->assertStringContainsString('?v=', $first);
+    }
+
+    public function test_uploading_a_new_photo_removes_the_old_file(): void
+    {
+        Storage::fake('rustfs');
+        Storage::disk('rustfs')->put('avatars/old.png', 'png');
+
+        $user = User::factory()->create(['avatar' => 'avatars/old.png']);
+
+        $this->actingAs($user)
+            ->post('/profile/photo', ['photo' => UploadedFile::fake()->image('new.png', 200, 200)])
+            ->assertSessionHasNoErrors();
+
+        $path = $user->fresh()->getRawOriginal('avatar');
+
+        $this->assertNotSame('avatars/old.png', $path);
+        Storage::disk('rustfs')->assertMissing('avatars/old.png');
+        Storage::disk('rustfs')->assertExists($path);
+    }
+
+    public function test_removing_a_photo_clears_the_reference_and_the_file(): void
+    {
+        Storage::fake('rustfs');
+        Storage::disk('rustfs')->put('avatars/old.png', 'png');
+
+        $user = User::factory()->create(['avatar' => 'avatars/old.png']);
+
+        $this->actingAs($user)
+            ->delete('/profile/photo')
+            ->assertSessionHasNoErrors();
+
+        $this->assertNull($user->fresh()->getRawOriginal('avatar'));
+        Storage::disk('rustfs')->assertMissing('avatars/old.png');
     }
 }

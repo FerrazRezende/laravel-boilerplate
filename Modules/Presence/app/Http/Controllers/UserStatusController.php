@@ -34,7 +34,7 @@ final class UserStatusController extends Controller
         if ($statusWithMeta === null) {
             // No status explicitly chosen yet
             return response()->json([
-                'status' => UserStatusEnum::ONLINE->value,
+                'status' => UserStatusEnum::defaultStatus()->value,
                 'updated_at' => now()->toIso8601String(),
             ]);
         }

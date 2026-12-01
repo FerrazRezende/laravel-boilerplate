@@ -6,6 +6,7 @@ namespace Modules\FeatureFlags\Services;
 
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Laravel\Pennant\Feature;
 use Modules\FeatureFlags\Enums\FeatureHistoryActionEnum;
 use Modules\FeatureFlags\Enums\RolloutStrategyEnum;
@@ -56,7 +57,7 @@ class FeatureFlagService
      */
     public function getFeature(string $featureName): ?array
     {
-        $definition = config("features.definitions.{$featureName}");
+        $definition = $this->definitionOrNull($featureName);
 
         if (! $definition) {
             return null;
@@ -87,31 +88,41 @@ class FeatureFlagService
      */
     public function activate(string $featureName, array $options, User $actor): array
     {
-        $definition = config("features.definitions.{$featureName}");
-        abort_unless($definition, 404, "Feature {$featureName} not found");
+        $this->requireDefinition($featureName);
 
         $strategy = RolloutStrategyEnum::from($options['strategy'] ?? RolloutStrategyEnum::ALL->value);
-        $percentage = $options['percentage'] ?? 0;
-        $userIds = $options['user_ids'] ?? null;
+        abort_if(! $strategy->isActive(), 422);
 
-        $setting = FeatureSetting::firstOrCreate(
-            ['feature_name' => $featureName],
-            ['strategy' => RolloutStrategyEnum::INACTIVE, 'is_active' => false]
-        );
+        DB::transaction(function () use ($featureName, $strategy, $options, $actor): void {
+            $setting = FeatureSetting::where('feature_name', $featureName)->first();
+            $previousState = $setting?->toArray() ?? $this->defaultState($featureName);
 
-        $previousState = $setting->toArray();
+            // Two requests can both see no row and try to insert. createOrFirst
+            // catches the unique violation and returns the winner.
+            $setting ??= FeatureSetting::query()->createOrFirst(
+                ['feature_name' => $featureName],
+                [
+                    'strategy' => RolloutStrategyEnum::INACTIVE,
+                    'percentage' => 0,
+                    'user_ids' => null,
+                    'is_active' => false,
+                ],
+            );
 
-        $setting->update([
-            'strategy' => $strategy,
-            'percentage' => $percentage,
-            'user_ids' => $userIds,
-            'is_active' => true,
-        ]);
+            if ($strategy === RolloutStrategyEnum::USERS) {
+                $options['user_ids'] = $this->lockUsers($options['user_ids'] ?? []);
+            }
 
-        $this->recordHistory($setting, FeatureHistoryActionEnum::ACTIVATED, $actor, $previousState, $setting->fresh()->toArray());
+            $setting->update([
+                ...$this->strategyAttributes($strategy, $options),
+                'is_active' => true,
+            ]);
 
-        // Purge Pennant cache so feature gets re-resolved
-        Feature::purge($featureName);
+            $this->recordHistory($setting, FeatureHistoryActionEnum::ACTIVATED, $actor, $previousState, $setting->refresh()->toArray());
+
+            // Purge Pennant cache so feature gets re-resolved
+            Feature::purge($featureName);
+        });
 
         return $this->getFeature($featureName);
     }
@@ -121,26 +132,31 @@ class FeatureFlagService
      */
     public function deactivate(string $featureName, User $actor): array
     {
-        $definition = config("features.definitions.{$featureName}");
-        abort_unless($definition, 404, "Feature {$featureName} not found");
+        $this->requireDefinition($featureName);
 
-        $setting = FeatureSetting::firstOrCreate(
-            ['feature_name' => $featureName],
-            ['strategy' => RolloutStrategyEnum::INACTIVE, 'is_active' => false]
-        );
+        DB::transaction(function () use ($featureName, $actor): void {
+            $setting = FeatureSetting::where('feature_name', $featureName)->first();
+            $previousState = $setting?->toArray() ?? $this->defaultState($featureName);
 
-        $previousState = $setting->toArray();
+            $setting ??= FeatureSetting::query()->createOrFirst(
+                ['feature_name' => $featureName],
+                [
+                    'strategy' => RolloutStrategyEnum::INACTIVE,
+                    'percentage' => 0,
+                    'user_ids' => null,
+                    'is_active' => false,
+                ],
+            );
 
-        $setting->update([
-            'strategy' => RolloutStrategyEnum::INACTIVE,
-            'percentage' => 0,
-            'is_active' => false,
-        ]);
+            // Keep the rollout configuration so switching the flag back on
+            // resumes the same audience instead of silently becoming "all".
+            $setting->update(['is_active' => false]);
 
-        $this->recordHistory($setting, FeatureHistoryActionEnum::DEACTIVATED, $actor, $previousState, $setting->fresh()->toArray());
+            $this->recordHistory($setting, FeatureHistoryActionEnum::DEACTIVATED, $actor, $previousState, $setting->refresh()->toArray());
 
-        // Purge Pennant cache so feature gets re-resolved
-        Feature::purge($featureName);
+            // Purge Pennant cache so feature gets re-resolved
+            Feature::purge($featureName);
+        });
 
         return $this->getFeature($featureName);
     }
@@ -150,24 +166,32 @@ class FeatureFlagService
      */
     public function update(string $featureName, array $options, User $actor): array
     {
-        $definition = config("features.definitions.{$featureName}");
-        abort_unless($definition, 404, "Feature {$featureName} not found");
+        $this->requireDefinition($featureName);
 
-        $setting = FeatureSetting::where('feature_name', $featureName)->firstOrFail();
-        $previousState = $setting->toArray();
+        DB::transaction(function () use ($featureName, $options, $actor): void {
+            $setting = FeatureSetting::where('feature_name', $featureName)->firstOrFail();
+            $previousState = $setting->toArray();
 
-        $updateData = array_filter([
-            'percentage' => $options['percentage'] ?? null,
-            'user_ids' => $options['user_ids'] ?? null,
-        ], fn ($v) => $v !== null);
+            $userIds = $options['user_ids'] ?? null;
+            if ($userIds !== null) {
+                $userIds = $this->lockUsers($userIds);
+            }
 
-        if (! empty($updateData)) {
+            $updateData = array_filter([
+                'percentage' => $options['percentage'] ?? null,
+                'user_ids' => $userIds,
+            ], fn ($v) => $v !== null);
+
+            if (empty($updateData)) {
+                return;
+            }
+
             $setting->update($updateData);
-            $this->recordHistory($setting, FeatureHistoryActionEnum::UPDATED, $actor, $previousState, $setting->fresh()->toArray());
+            $this->recordHistory($setting, FeatureHistoryActionEnum::UPDATED, $actor, $previousState, $setting->refresh()->toArray());
 
             // Purge Pennant cache so feature gets re-resolved
             Feature::purge($featureName);
-        }
+        });
 
         return $this->getFeature($featureName);
     }
@@ -177,18 +201,26 @@ class FeatureFlagService
      */
     public function addUser(string $featureName, string $userId, User $actor): array
     {
-        $setting = FeatureSetting::where('feature_name', $featureName)->firstOrFail();
-        $previousState = $setting->toArray();
+        $this->requireDefinition($featureName);
 
-        $userIds = $setting->user_ids ?? [];
-        if (! in_array($userId, $userIds)) {
+        DB::transaction(function () use ($featureName, $userId, $actor): void {
+            $setting = FeatureSetting::where('feature_name', $featureName)->firstOrFail();
+            $previousState = $setting->toArray();
+
+            $this->lockUsers([$userId]);
+
+            $userIds = $setting->user_ids ?? [];
+            if (in_array($userId, $userIds)) {
+                return;
+            }
+
             $userIds[] = $userId;
             $setting->update(['user_ids' => $userIds]);
-            $this->recordHistory($setting, FeatureHistoryActionEnum::UPDATED, $actor, $previousState, $setting->fresh()->toArray());
+            $this->recordHistory($setting, FeatureHistoryActionEnum::UPDATED, $actor, $previousState, $setting->refresh()->toArray());
 
             // Purge Pennant cache so feature gets re-resolved
             Feature::purge($featureName);
-        }
+        });
 
         return $this->getFeature($featureName);
     }
@@ -198,17 +230,21 @@ class FeatureFlagService
      */
     public function removeUser(string $featureName, string $userId, User $actor): array
     {
-        $setting = FeatureSetting::where('feature_name', $featureName)->firstOrFail();
-        $previousState = $setting->toArray();
+        $this->requireDefinition($featureName);
 
-        $userIds = $setting->user_ids ?? [];
-        $userIds = array_values(array_diff($userIds, [$userId]));
+        DB::transaction(function () use ($featureName, $userId, $actor): void {
+            $setting = FeatureSetting::where('feature_name', $featureName)->firstOrFail();
+            $previousState = $setting->toArray();
 
-        $setting->update(['user_ids' => $userIds ?: null]);
-        $this->recordHistory($setting, FeatureHistoryActionEnum::UPDATED, $actor, $previousState, $setting->fresh()->toArray());
+            $userIds = $setting->user_ids ?? [];
+            $userIds = array_values(array_diff($userIds, [$userId]));
 
-        // Purge Pennant cache so feature gets re-resolved
-        Feature::purge($featureName);
+            $setting->update(['user_ids' => $userIds ?: null]);
+            $this->recordHistory($setting, FeatureHistoryActionEnum::UPDATED, $actor, $previousState, $setting->refresh()->toArray());
+
+            // Purge Pennant cache so feature gets re-resolved
+            Feature::purge($featureName);
+        });
 
         return $this->getFeature($featureName);
     }
@@ -249,9 +285,22 @@ class FeatureFlagService
     }
 
     /**
-     * The users the rollout itself reaches, reading the setting once. Admins
-     * are counted only when the rollout reaches them: the admin exemption
-     * would otherwise inflate "N users selected" on the admin screen.
+     * Whether a visitor with no account sees the flag: only when it is on for
+     * everyone. A percentage or user list cannot name a guest.
+     */
+    public function resolveForGuest(string $featureName): bool
+    {
+        $setting = FeatureSetting::where('feature_name', $featureName)->first();
+
+        if (! $setting) {
+            return $this->isFeatureActiveByDefault($featureName);
+        }
+
+        return $setting->is_active && $setting->strategy === RolloutStrategyEnum::ALL;
+    }
+
+    /**
+     * The users the rollout itself reaches, reading the setting once.
      *
      * @param  Collection<int, User>  $users
      * @return Collection<int, User>
@@ -261,17 +310,71 @@ class FeatureFlagService
         $setting = FeatureSetting::where('feature_name', $featureName)->first();
 
         return $users
-            ->filter(fn (User $user) => $this->decide($featureName, $setting, $user, exemptAdmins: false))
+            ->filter(fn (User $user) => $this->decide($featureName, $setting, $user))
             ->values();
     }
 
-    private function decide(string $featureName, ?FeatureSetting $setting, User $user, bool $exemptAdmins = true): bool
+    /**
+     * How many users the rollout reaches, without materialising every user
+     * object on the flags screen.
+     */
+    public function countUsersWithAccess(string $featureName): int
     {
-        // God Admin always has access to all features
-        if ($exemptAdmins && $user->is_admin === true) {
-            return true;
+        $setting = FeatureSetting::where('feature_name', $featureName)->first();
+
+        if ($setting === null) {
+            return $this->isFeatureActiveByDefault($featureName) ? User::count() : 0;
         }
 
+        if (! $setting->is_active) {
+            return 0;
+        }
+
+        return match ($setting->strategy) {
+            RolloutStrategyEnum::ALL => User::count(),
+            RolloutStrategyEnum::USERS => User::query()
+                ->whereIn('id', $setting->user_ids ?? [])
+                ->count(),
+            RolloutStrategyEnum::PERCENTAGE => User::query()
+                ->pluck('id')
+                ->filter(fn ($id) => $this->checkPercentage($featureName, $id, $setting->percentage))
+                ->count(),
+            RolloutStrategyEnum::INACTIVE => 0,
+        };
+    }
+
+    /**
+     * Allowlist ids must name real accounts. Locking them inside the writing
+     * transaction stops a delete from turning a just-saved id into a dangling
+     * one that the flag can never reach.
+     *
+     * @param  array<int, string>  $userIds
+     * @return list<string>
+     */
+    private function lockUsers(array $userIds): array
+    {
+        $userIds = array_values(array_unique(array_map('strval', $userIds)));
+
+        if ($userIds === []) {
+            return [];
+        }
+
+        $existing = User::query()
+            ->whereIn('id', $userIds)
+            ->lockForUpdate()
+            ->pluck('id')
+            ->map(fn ($id) => (string) $id)
+            ->all();
+
+        abort_if(count($existing) !== count($userIds), 422);
+
+        return $userIds;
+    }
+
+    // No admin exemption: a flag that is off is off for everyone, so an admin sees
+    // what the users see. Admin power is RBAC (Gate::before), not flags.
+    private function decide(string $featureName, ?FeatureSetting $setting, User $user): bool
+    {
         if (! $setting) {
             return $this->isFeatureActiveByDefault($featureName);
         }
@@ -282,7 +385,7 @@ class FeatureFlagService
 
         return match ($setting->strategy) {
             RolloutStrategyEnum::ALL => true,
-            RolloutStrategyEnum::PERCENTAGE => $this->checkPercentage($user->id, $setting->percentage),
+            RolloutStrategyEnum::PERCENTAGE => $this->checkPercentage($featureName, $user->id, $setting->percentage),
             RolloutStrategyEnum::USERS => in_array((string) $user->id, $setting->user_ids ?? [], true),
             RolloutStrategyEnum::INACTIVE => false,
         };
@@ -306,8 +409,10 @@ class FeatureFlagService
             ->get()
             ->map(fn (FeatureHistory $history) => [
                 'id' => $history->id,
-                'action' => $history->action,
+                'action' => $history->action->value,
+                'action_label' => $history->action->label(),
                 'actor' => $history->actor?->name ?? $history->actor?->email ?? __('Removed user'),
+                'actor_active' => $history->actor !== null && $history->actor->isActive(),
                 'previous_state' => $history->previous_state,
                 'new_state' => $history->new_state,
                 'created_at' => $history->created_at->toISOString(),
@@ -327,7 +432,7 @@ class FeatureFlagService
         }
 
         // Production: active once implemented_at reaches FIRST_DEPLOY_DATE
-        $feature = config("features.definitions.{$featureName}");
+        $feature = $this->definitionOrNull($featureName);
         $deployDate = config('features.first_deploy_date');
 
         if (! ($feature['implemented_at'] ?? null) || ! $deployDate) {
@@ -361,12 +466,69 @@ class FeatureFlagService
         ];
     }
 
-    /**
-     * Deterministic percentage check based on user ID hash.
-     */
-    private function checkPercentage(string|int $userId, int $percentage): bool
+    private function definitionOrNull(string $featureName): ?array
     {
-        $hash = crc32((string) $userId);
+        return config('features.definitions', [])[$featureName] ?? null;
+    }
+
+    private function requireDefinition(string $featureName): void
+    {
+        abort_unless($this->definitionOrNull($featureName) !== null, 404, 'Feature not found');
+    }
+
+    /**
+     * The state a flag had before any setting row existed, derived from the
+     * environment default. Recording it keeps history from claiming an
+     * already-active default was inactive.
+     */
+    private function defaultState(string $featureName): array
+    {
+        $active = $this->isFeatureActiveByDefault($featureName);
+
+        return [
+            'feature_name' => $featureName,
+            'strategy' => ($active ? RolloutStrategyEnum::ALL : RolloutStrategyEnum::INACTIVE)->value,
+            'percentage' => 0,
+            'user_ids' => null,
+            'is_active' => $active,
+        ];
+    }
+
+    /**
+     * Each strategy owns its own fields. Switching strategy clears the ones
+     * that no longer apply instead of leaving stale values behind.
+     *
+     * @return array{strategy: RolloutStrategyEnum, percentage: int, user_ids: ?array}
+     */
+    private function strategyAttributes(RolloutStrategyEnum $strategy, array $options): array
+    {
+        return match ($strategy) {
+            RolloutStrategyEnum::PERCENTAGE => [
+                'strategy' => $strategy,
+                'percentage' => (int) ($options['percentage'] ?? 0),
+                'user_ids' => null,
+            ],
+            RolloutStrategyEnum::USERS => [
+                'strategy' => $strategy,
+                'percentage' => 0,
+                'user_ids' => array_values($options['user_ids'] ?? []),
+            ],
+            RolloutStrategyEnum::ALL => [
+                'strategy' => $strategy,
+                'percentage' => 0,
+                'user_ids' => null,
+            ],
+            RolloutStrategyEnum::INACTIVE => abort(422),
+        };
+    }
+
+    /**
+     * Deterministic percentage check, salted by feature so two flags at 10%
+     * do not keep selecting the same users.
+     */
+    private function checkPercentage(string $featureName, string|int $userId, int $percentage): bool
+    {
+        $hash = (int) sprintf('%u', crc32($featureName.'|'.$userId));
 
         return ($hash % 100) < $percentage;
     }

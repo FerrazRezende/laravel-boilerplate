@@ -80,6 +80,18 @@ return [
 
     'locale' => env('APP_LOCALE', 'en'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Supported Locales
+    |--------------------------------------------------------------------------
+    |
+    | The single source for the languages the application offers. Middleware,
+    | validation and the language switcher all read this list instead of
+    | repeating "pt/en/es" in their own files.
+    |
+    */
+    'supported_locales' => ['pt', 'en', 'es'],
+
     'fallback_locale' => env('APP_FALLBACK_LOCALE', 'en'),
 
     'faker_locale' => env('APP_FAKER_LOCALE', 'en_US'),

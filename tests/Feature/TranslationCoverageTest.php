@@ -63,18 +63,24 @@ class TranslationCoverageTest extends TestCase
             $contents = file_get_contents($file);
             $template = explode('<template>', $contents, 2)[1] ?? '';
 
+            // Interpolation is translated elsewhere; what is left around it is
+            // what we are looking for — including a lone word with no spaces.
+            $template = preg_replace('/<!--.*?-->/s', '', $template);
+            $template = preg_replace('/\{\{.*?\}\}/s', ' ', $template);
+
             preg_match_all('/>([^<>]+)</', $template, $matches);
 
             foreach ($matches[1] as $text) {
                 $text = trim(preg_replace('/\s+/', ' ', $text));
+                $text = preg_replace('/^[^A-Za-z\x{00C0}-\x{017F}]+/u', '', $text);
 
-                // Interpolation and translated calls are fine; so is anything
-                // that is not a sentence a reader would expect in their language.
-                if ($text === '' || str_contains($text, '{{') || str_contains($text, '__(')) {
+                if ($text === '' || ! preg_match('/[A-Za-z\x{00C0}-\x{017F}]/u', $text)) {
                     continue;
                 }
 
-                if (! preg_match('/^[A-Z]/', $text) || substr_count($text, ' ') < 1) {
+                // Lowercase start means code, a CSS token or an identifier, not
+                // a sentence a reader would expect in their language.
+                if (! preg_match('/^[A-Z\x{00C0}-\x{00DD}]/u', $text)) {
                     continue;
                 }
 
@@ -87,6 +93,43 @@ class TranslationCoverageTest extends TestCase
         }
 
         $this->assertSame([], $hardcoded, "texto cru em template:\n".implode("\n", $hardcoded));
+    }
+
+    public function test_no_user_facing_attribute_is_hardcoded_in_a_template(): void
+    {
+        $hardcoded = [];
+
+        foreach ($this->sourceFiles(['vue']) as $file) {
+            $contents = file_get_contents($file);
+            $template = explode('<template>', $contents, 2)[1] ?? '';
+
+            preg_match_all(
+                '/(?<![:\w-])(placeholder|title|aria-label|alt)="([^"]*)"/',
+                $template,
+                $matches,
+                PREG_SET_ORDER,
+            );
+
+            foreach ($matches as [, $attribute, $value]) {
+                $value = trim($value);
+
+                if ($value === '' || str_contains($value, '{{') || str_contains($value, '__(')) {
+                    continue;
+                }
+
+                if (! preg_match('/[A-Za-z\x{00C0}-\x{017F}]/u', $value)) {
+                    continue;
+                }
+
+                if (in_array(explode(' ', $value)[0], self::NOT_TRANSLATABLE, true)) {
+                    continue;
+                }
+
+                $hardcoded[] = $this->relative($file).": {$attribute}=\"{$value}\"";
+            }
+        }
+
+        $this->assertSame([], $hardcoded, "atributo cru em template:\n".implode("\n", $hardcoded));
     }
 
     /** @return array<int, string> */

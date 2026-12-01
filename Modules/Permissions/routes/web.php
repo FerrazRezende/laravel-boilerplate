@@ -14,21 +14,22 @@ use Modules\Permissions\Http\Controllers\UserController;
 |--------------------------------------------------------------------------
 |
 | Routes for the system administration panel (/system/*).
-| Only accessible by God Admin (is_admin = true), enforced once by the
-| `admin` middleware on the group.
+| Each action is authorised by a Policy (the Policies of this module and of Identity):
+| admins pass, everyone else needs the matching permission, and a denial is a
+| 404. Impersonation stays behind the `admin` middleware.
 | Permissions, Roles, Users, Impersonate. Features live in the FeatureFlags
-| module's own routes/web.php (see Modules/FeatureFlags/routes/web.php).
+| module's own routes file.
 |
 */
 
-Route::middleware(['web', 'auth', 'admin'])
+Route::middleware(['web', 'auth'])
     ->prefix('system')
     ->name('system.')
     ->group(function (): void {
-        // Permissions - God Admin only (read-only)
+        // Permissions screen (read-only)
         Route::get('/permissions', [PermissionController::class, 'index'])->name('permissions.index');
 
-        // Roles - God Admin only (API endpoints for internal use)
+        // Roles
         Route::get('/roles/create', [RoleController::class, 'create'])->name('roles.create');
         Route::get('/roles/{role}/edit', [RoleController::class, 'edit'])->name('roles.edit');
         Route::post('/roles', [RoleController::class, 'store'])->name('roles.store');
@@ -36,7 +37,7 @@ Route::middleware(['web', 'auth', 'admin'])
         Route::delete('/roles/{role}', [RoleController::class, 'destroy'])->name('roles.destroy');
         Route::post('/roles/{role}/permissions', [RoleController::class, 'syncPermissions'])->name('roles.permissions.sync');
 
-        // Users - God Admin only
+        // Users
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
         Route::post('/users', [UserController::class, 'store'])->name('users.store');
         Route::get('/users/{user}', [UserController::class, 'show'])->name('users.show');
@@ -45,7 +46,8 @@ Route::middleware(['web', 'auth', 'admin'])
         Route::put('/users/{user}/role', [UserController::class, 'updateRole'])->name('users.role.update');
         Route::post('/users/{user}/permissions', [UserController::class, 'syncPermissions'])->name('users.permissions.sync');
         Route::get('/users/{user}/activities', [UserController::class, 'activities'])->name('users.activities');
-        Route::post('/users/{user}/impersonate', [ImpersonateController::class, 'start'])->name('users.impersonate.start');
+        Route::post('/users/{user}/invitation', [UserController::class, 'resendInvitation'])->name('users.invitation');
+        Route::post('/users/{user}/impersonate', [ImpersonateController::class, 'start'])->middleware('admin')->name('users.impersonate.start');
     });
 
 // Outside the admin group: while impersonating, the signed-in user is the

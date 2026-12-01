@@ -1,6 +1,5 @@
-import { computed } from 'vue'
-import { usePage } from '@inertiajs/vue3'
-import { router } from '@inertiajs/vue3'
+import { computed, watchEffect } from 'vue'
+import { usePage, useHttp, router } from '@inertiajs/vue3'
 
 export interface LocaleOption {
   code: string
@@ -8,48 +7,54 @@ export interface LocaleOption {
   flag: string
 }
 
+const localeCatalog: Record<string, Omit<LocaleOption, 'code'>> = {
+  pt: { label: 'Português', flag: '🇧🇷' },
+  en: { label: 'English', flag: '🇺🇸' },
+  es: { label: 'Español', flag: '🇪🇸' },
+}
+
 export function useLang() {
   const page = usePage()
 
-  const locale = computed(() => (page.props.locale as string) || 'pt')
+  const locale = computed(() => (page.props.locale as string) || 'en')
 
   const translations = computed(() => {
     return (page.props.translations || {}) as Record<string, string>
   })
 
-  const availableLocales: LocaleOption[] = [
-    { code: 'pt', label: 'Português', flag: '🇧🇷' },
-    { code: 'en', label: 'English', flag: '🇺🇸' },
-    { code: 'es', label: 'Español', flag: '🇪🇸' },
-  ]
+  const availableLocales = computed<LocaleOption[]>(() => {
+    const codes = (page.props.locales as string[] | undefined) ?? Object.keys(localeCatalog)
+
+    return codes.map((code) => ({
+      code,
+      label: localeCatalog[code]?.label ?? code,
+      flag: localeCatalog[code]?.flag ?? '',
+    }))
+  })
+
+  const localeHttp = useHttp({ locale: '' })
 
   const setLocale = (newLocale: string) => {
-    // Check if user is authenticated
-    const isAuthenticated = !!page.props.auth?.user
+    localeHttp.locale = newLocale
 
-    if (isAuthenticated) {
-      // Authenticated users: save to database via profile route
-      router.patch(route('profile.locale.update'), { locale: newLocale })
-    } else {
-      // Guests: save to session via public route
-      // Use fetch directly for guests since Inertia router doesn't return Promise
-      fetch('/locale', {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
-        },
-        body: JSON.stringify({ locale: newLocale }),
-      }).then(() => {
-        // Force page reload to apply new locale
-        window.location.reload()
-      })
-    }
+    const url = page.props.auth?.user
+      ? route('profile.locale.update')
+      : route('locale.set')
+
+    localeHttp.patch(url, {
+      onSuccess: () => router.reload(),
+    })
   }
 
   const currentLocale = computed(() =>
-    availableLocales.find((l) => l.code === locale.value)
+    availableLocales.value.find((option) => option.code === locale.value)
   )
+
+  watchEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = locale.value
+    }
+  })
 
   return {
     locale,
