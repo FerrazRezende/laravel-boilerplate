@@ -7,5 +7,7 @@
     "Ask the assistant": "Pergunte ao assistente",
     "No AI provider key is configured. Add one to your .env to enable the assistant.": "Nenhuma key de provedor de IA está configurada. Adicione uma ao seu .env para habilitar o assistente.",
     "The assistant did not reply. Check the provider key and the logs.": "O assistente não respondeu. Confira a key do provedor e os logs.",
-    "The assistant has answered all it can for today. Please try again tomorrow.": "O assistente já respondeu tudo o que podia hoje. Tente de novo amanhã."
+    "The assistant has answered all it can for today. Please try again tomorrow.": "O assistente já respondeu tudo o que podia hoje. Tente de novo amanhã.",
+    "The conversation must end with a message from the user.": "A conversa deve terminar com uma mensagem do usuário.",
+    "The message is too long.": "A mensagem é longa demais."
 }

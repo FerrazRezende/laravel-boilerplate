@@ -54,12 +54,18 @@ liga/desliga pela tela `/system/features`.
 persona e o escopo — e `messages()`, o histórico da conversa.
 
 ```php
-$response = (new Assistant($historico))->stream('Como funciona o RBAC aqui?');
+$chat = AgentUserInteraction::chat($request->validated());
+
+return (new Assistant($chat->history()))
+    ->stream($chat)
+    ->usingProtocol($chat->protocol());
 ```
 
-O `stream()` devolvido de uma rota já sai como **Server-Sent Events**, então o
-frontend consome com `fetch` puro, sem depender de pacote npm nenhum. Para
-trocar de modelo, os atributos do SDK resolvem:
+A resposta sai como **Server-Sent Events no protocolo
+[AG-UI](https://docs.ag-ui.com)**, que o próprio SDK implementa. O corpo da
+requisição também é o do AG-UI: `threadId`, `runId` e `messages`, a conversa
+inteira terminando na mensagem nova do usuário. O frontend consome com `fetch`
+puro, sem pacote npm. Para trocar de modelo, os atributos do SDK resolvem:
 
 ```php
 #[Provider(Lab::Anthropic)]
@@ -99,7 +105,7 @@ caso. O que existe aqui:
   dele, a rota responde 429 até a janela de 24 h virar.
 - **Teto de tokens por resposta** (`ai.assistant.max_tokens` e
   `public_max_tokens`), lido pelo SDK via `Assistant::maxTokens()`.
-- **Histórico validado e limitado** — no máximo 20 mensagens, papel restrito a
+- **Conversa validada e limitada** — no máximo 20 mensagens mais a nova, papel restrito a
   `user`/`assistant` e tamanho máximo por mensagem. O histórico vem do
   navegador, então não é confiável: sem o limite de papel, dava para injetar
   uma mensagem `system` e reescrever as instruções do agente.
@@ -115,11 +121,11 @@ também um teto de gasto no painel do provider.
 
 O provider é chamado **depois** que os headers da resposta já foram enviados —
 é streaming. Então uma key inválida não vira um erro HTTP: vira um `200` cujo
-stream termina sem um único delta. O sintoma é silêncio.
+stream traz um evento `RUN_ERROR` com uma mensagem genérica (a exceção real vai
+para o log do servidor, não para o navegador).
 
-Por isso o cliente trata "stream terminou e a resposta está vazia" como erro e
-mostra uma mensagem, em vez de deixar um balão em branco na tela. Se você mexer
-no `useChat.ts`, mantenha essa checagem.
+O cliente mostra esse erro em vez de deixar um balão em branco na tela. Se você
+mexer no `useChat.ts`, mantenha o tratamento do `RUN_ERROR`.
 
 ## Testando sem gastar
 
