@@ -6,6 +6,7 @@ namespace Modules\Permissions\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Modules\Permissions\Http\Requests\StoreRoleRequest;
@@ -55,15 +56,19 @@ class RoleController extends Controller
      */
     public function store(StoreRoleRequest $request)
     {
-        $role = Role::create([
-            'name' => $request->validated('name'),
-            'guard_name' => 'web',
-        ]);
+        $role = DB::transaction(function () use ($request) {
+            $role = Role::create([
+                'name' => $request->validated('name'),
+                'guard_name' => 'web',
+            ]);
 
-        $permissions = $request->input('permissions', []);
-        if (! empty($permissions)) {
-            $role->syncPermissions($permissions);
-        }
+            $permissions = $request->input('permissions', []);
+            if (! empty($permissions)) {
+                $role->syncPermissions($permissions);
+            }
+
+            return $role;
+        });
 
         if ($request->wantsJson()) {
             return new RoleResource($role->load('permissions'));
@@ -77,12 +82,17 @@ class RoleController extends Controller
      */
     public function update(UpdateRoleRequest $request, Role $role)
     {
-        $role->update([
-            'name' => $request->validated('name'),
-        ]);
+        DB::transaction(function () use ($request, $role) {
+            $role->update([
+                'name' => $request->validated('name'),
+            ]);
 
-        $permissions = $request->input('permissions', []);
-        $role->syncPermissions($permissions);
+            // An omitted `permissions` key means "leave them alone"; an empty
+            // array is an explicit request to clear them.
+            if ($request->has('permissions')) {
+                $role->syncPermissions($request->input('permissions', []));
+            }
+        });
 
         if ($request->wantsJson()) {
             return new RoleResource($role->load('permissions'));
@@ -96,7 +106,7 @@ class RoleController extends Controller
      */
     public function syncPermissions(SyncRolePermissionsRequest $request, Role $role)
     {
-        $role->syncPermissions($request->validated('permissions', []));
+        DB::transaction(fn () => $role->syncPermissions($request->validated('permissions', [])));
 
         if ($request->wantsJson()) {
             return new RoleResource($role->load('permissions'));
@@ -113,9 +123,13 @@ class RoleController extends Controller
         Gate::authorize('delete', $role);
         // Check if role has users
         if ($role->users()->exists()) {
-            return redirect()->back()->withErrors([
-                'error' => __('Cannot delete role that is assigned to users'),
-            ]);
+            $message = __('Cannot delete role that is assigned to users');
+
+            if ($request->wantsJson()) {
+                return response()->json(['message' => $message], 422);
+            }
+
+            return redirect()->back()->withErrors(['error' => $message]);
         }
 
         $role->delete();

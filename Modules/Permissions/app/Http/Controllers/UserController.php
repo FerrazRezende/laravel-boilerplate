@@ -6,6 +6,7 @@ namespace Modules\Permissions\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
@@ -127,11 +128,13 @@ class UserController extends Controller
     public function updateRole(UpdateUserRoleRequest $request, User $user)
     {
         // Remove all existing roles and assign the new one (if provided)
-        $user->syncRoles([]);
+        DB::transaction(function () use ($request, $user) {
+            $user->syncRoles([]);
 
-        if ($request->has('role_id')) {
-            $user->assignRole($request->validated('role_id'));
-        }
+            if ($request->has('role_id')) {
+                $user->assignRole($request->validated('role_id'));
+            }
+        });
 
         // Reload relationships
         $user->load(['roles.permissions', 'permissions']);
@@ -148,12 +151,17 @@ class UserController extends Controller
      */
     public function syncPermissions(SyncDirectPermissionsRequest $request, User $user)
     {
-        // Sync direct permissions only (role permissions are kept)
-        $user->syncPermissions($request->validated('permissions', []));
+        $denied = array_values(array_map('intval', $request->validated('denied_permissions', [])));
+        $direct = array_values(array_diff(
+            array_map('intval', $request->validated('permissions', [])),
+            $denied,
+        ));
 
-        // Sync denied permissions (explicitly revoked from role)
-        $user->denied_permissions = $request->validated('denied_permissions', []);
-        $user->save();
+        DB::transaction(function () use ($user, $direct, $denied) {
+            $user->syncPermissions($direct);
+
+            $user->forceFill(['denied_permissions' => $denied])->save();
+        });
 
         // Reload relationships
         $user->load(['roles.permissions', 'permissions']);
