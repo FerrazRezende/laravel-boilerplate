@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
+import { useHttp } from '@inertiajs/vue3';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -11,28 +12,19 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Bell, CheckCheck, Loader2 } from '@lucide/vue';
-import type { Notification } from '../types/notification';
+import type { Notification, NotificationCollection } from '../types/notification';
 
 const notifications = ref<Notification[]>([]);
 const unreadCount = ref(0);
 const loading = ref(false);
+const http = useHttp<Record<string, never>, NotificationCollection>({});
 
 const fetchNotifications = async () => {
     loading.value = true;
     try {
-        const response = await fetch('/api/notifications', {
-            headers: {
-                'Accept': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-            },
-            credentials: 'include',
-        });
-
-        if (response.ok) {
-            const data = await response.json();
-            notifications.value = data.data;
-        }
-    } catch (e) {
+        const data = await http.get('/api/notifications');
+        notifications.value = data.data;
+    } catch {
         // Silently fail
     } finally {
         loading.value = false;
@@ -41,64 +33,34 @@ const fetchNotifications = async () => {
 
 const fetchUnreadCount = async () => {
     try {
-        const response = await fetch('/api/notifications/unread-count', {
-            headers: {
-                'Accept': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-            },
-            credentials: 'include',
-        });
-
-        if (response.ok) {
-            const data = await response.json();
-            unreadCount.value = data.count;
-        }
-    } catch (e) {
+        const data = (await http.get('/api/notifications/unread-count')) as unknown as { count: number };
+        unreadCount.value = data.count;
+    } catch {
         // Silently fail
     }
 };
 
 const markAsRead = async (notificationId: string) => {
     try {
-        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-
-        await fetch(`/api/notifications/${notificationId}/read`, {
-            method: 'POST',
-            headers: {
-                'Accept': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-                'X-CSRF-TOKEN': csrfToken,
-            },
-            credentials: 'include',
-        });
+        await http.post(`/api/notifications/${notificationId}/read`);
 
         const notification = notifications.value.find(n => n.id === notificationId);
         if (notification) {
             notification.read = true;
         }
         unreadCount.value = Math.max(0, unreadCount.value - 1);
-    } catch (e) {
+    } catch {
         // Silently fail
     }
 };
 
 const markAllAsRead = async () => {
     try {
-        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-
-        await fetch('/api/notifications/read-all', {
-            method: 'POST',
-            headers: {
-                'Accept': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-                'X-CSRF-TOKEN': csrfToken,
-            },
-            credentials: 'include',
-        });
+        await http.post('/api/notifications/read-all');
 
         notifications.value.forEach(n => n.read = true);
         unreadCount.value = 0;
-    } catch (e) {
+    } catch {
         // Silently fail
     }
 };

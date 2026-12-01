@@ -1,6 +1,12 @@
 import { ref } from 'vue';
 import { __ } from '@/composables/useLang';
 
+function xsrfToken(): string {
+  const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]+)/);
+
+  return match ? decodeURIComponent(match[1]) : '';
+}
+
 export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
@@ -41,7 +47,7 @@ export function useChat(endpoint: string) {
         headers: {
           'Content-Type': 'application/json',
           Accept: 'text/event-stream',
-          'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '',
+          'X-XSRF-TOKEN': xsrfToken(),
         },
         body: JSON.stringify({
           message: content,

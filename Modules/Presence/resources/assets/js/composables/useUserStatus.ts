@@ -1,4 +1,5 @@
 import { ref, computed } from 'vue';
+import { useHttp } from '@inertiajs/vue3';
 import type { UserStatus, UserStatusWithMeta } from '../types/user-status';
 import { __ } from '@/composables/useLang';
 
@@ -9,6 +10,7 @@ import { __ } from '@/composables/useLang';
 const currentStatus = ref<UserStatus>('online');
 const isLoading = ref(false);
 const error = ref<string | null>(null);
+const http = useHttp<{ status: UserStatus; message?: string }, UserStatusWithMeta>({ status: 'online' });
 
 /**
  * User Status Composable
@@ -62,22 +64,11 @@ export function useUserStatus() {
     error.value = null;
 
     try {
-      const response = await fetch('/api/user/status', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
-          'Accept': 'application/json',
-        },
-        body: JSON.stringify({ status, message }),
-      });
+      http.status = status;
+      http.message = message;
 
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        throw new Error(data.message || __('Failed to update status'));
-      }
+      const data = await http.post('/api/user/status');
 
-      const data = await response.json();
       currentStatus.value = data.status || status;
       return true;
     } catch (err) {
@@ -103,18 +94,7 @@ export function useUserStatus() {
     error.value = null;
 
     try {
-      const response = await fetch('/api/user/status', {
-        method: 'GET',
-        headers: {
-          'Accept': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(__('Failed to fetch status'));
-      }
-
-      const data: UserStatusWithMeta = await response.json();
+      const data = await http.get('/api/user/status');
       currentStatus.value = data.status;
     } catch (err) {
       error.value = err instanceof Error ? err.message : __('An error occurred');

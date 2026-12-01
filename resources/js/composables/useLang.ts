@@ -1,6 +1,5 @@
 import { computed } from 'vue'
-import { usePage } from '@inertiajs/vue3'
-import { router } from '@inertiajs/vue3'
+import { usePage, useHttp, router } from '@inertiajs/vue3'
 
 export interface LocaleOption {
   code: string
@@ -23,28 +22,18 @@ export function useLang() {
     { code: 'es', label: 'Español', flag: '🇪🇸' },
   ]
 
-  const setLocale = (newLocale: string) => {
-    // Check if user is authenticated
-    const isAuthenticated = !!page.props.auth?.user
+  const localeHttp = useHttp({ locale: '' })
 
-    if (isAuthenticated) {
-      // Authenticated users: save to database via profile route
-      router.patch(route('profile.locale.update'), { locale: newLocale })
-    } else {
-      // Guests: save to session via public route
-      // Use fetch directly for guests since Inertia router doesn't return Promise
-      fetch('/locale', {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
-        },
-        body: JSON.stringify({ locale: newLocale }),
-      }).then(() => {
-        // Force page reload to apply new locale
-        window.location.reload()
-      })
-    }
+  const setLocale = (newLocale: string) => {
+    localeHttp.locale = newLocale
+
+    const url = page.props.auth?.user
+      ? route('profile.locale.update')
+      : route('locale.set')
+
+    localeHttp.patch(url, {
+      onSuccess: () => router.reload(),
+    })
   }
 
   const currentLocale = computed(() =>
