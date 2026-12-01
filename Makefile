@@ -17,14 +17,19 @@ down: ## Stop all containers
 build: ## Build Docker images
 	docker compose build
 
-setup: ## Full setup (build, up, install dependencies, migrate)
+setup: ## Full setup for a clean clone: .env, images, vendor, key, database, bucket, assets
+	@test -f .env || cp .env.example .env
 	docker compose build
+	docker compose run --rm --no-deps app composer install
+	@grep -q '^APP_KEY=.\+' .env || docker compose run --rm --no-deps app php artisan key:generate
 	docker compose up -d
-	docker compose exec app composer install
-	docker compose exec app php artisan key:generate
-	docker compose exec app php artisan migrate
-	docker compose exec $(RUN_AS) app npm install
-	docker compose exec $(RUN_AS) app npm run build
+	docker compose exec app php artisan migrate --seed
+	docker compose exec app php artisan storage:init
+	docker compose exec app npm install
+	docker compose exec app npm run build
+	@echo
+	@echo "Ready: http://localhost:$$(grep '^APP_PORT=' .env | cut -d= -f2)"
+	@echo "Dev admin: admin@boilerplate.com / password (created by the seeders, local only)"
 
 shell: ## Open a bash shell in the app container
 	docker compose exec app bash

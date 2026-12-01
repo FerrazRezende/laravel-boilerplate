@@ -9,6 +9,7 @@ services:
       args:
         WWW_UID: ${WWW_UID:-1000}
         WWW_GID: ${WWW_GID:-1000}
+    user: "${WWW_UID:-1000}:${WWW_GID:-1000}"
     working_dir: /var/www/html
     volumes:
       - .:/var/www/html
@@ -20,6 +21,8 @@ services:
         condition: service_healthy
     environment:
       REDIS_HOST: redis
+      # An unnamed uid has no home, and Composer and npm need somewhere to write.
+      HOME: /tmp
     networks:
       - boilerplate_network
 
