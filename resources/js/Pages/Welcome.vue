@@ -121,7 +121,7 @@ const features = [
                 <div class="flex items-center gap-1.5">
                     <LanguageSwitcher />
 
-                    <Button variant="ghost" size="icon" @click="toggleDark" :title="__('Toggle theme')">
+                    <Button variant="ghost" size="icon" @click="toggleDark" :title="__('Toggle theme')" :aria-label="__('Toggle theme')">
                         <Sun v-if="isDark" class="h-5 w-5" />
                         <Moon v-else class="h-5 w-5" />
                     </Button>

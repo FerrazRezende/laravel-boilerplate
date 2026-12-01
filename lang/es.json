@@ -374,5 +374,9 @@
     "Next": "Siguiente",
     "Page :current of :last": "Página :current de :last",
     "Welcome, :name!": "¡Bienvenido, :name!",
-    "Close": "Cerrar"
+    "Close": "Cerrar",
+    "Back": "Volver",
+    "Toggle sidebar": "Alternar barra lateral",
+    "Skip to content": "Saltar al contenido",
+    "Stop impersonating": "Dejar de suplantar"
 }

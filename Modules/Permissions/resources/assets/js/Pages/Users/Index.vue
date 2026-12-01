@@ -374,7 +374,7 @@ const getUserStatus = (userId: string): UserStatus => {
                         <TableCell>
                             <Badge
                                 :variant="user.active ? 'default' : 'outline'"
-                                :class="user.active ? 'bg-green-500' : 'text-muted-foreground'"
+                                :class="user.active ? 'bg-green-600' : 'text-muted-foreground'"
                             >
                                 {{ user.active ? __('Active') : __('Inactive') }}
                             </Badge>
@@ -382,7 +382,7 @@ const getUserStatus = (userId: string): UserStatus => {
                         <TableCell>
                             <div class="flex items-center gap-1">
                                 <Link :href="route('system.users.show', user.id)">
-                                    <Button variant="ghost" size="icon" :title="__('View profile')">
+                                    <Button variant="ghost" size="icon" :title="__('View profile')" :aria-label="__('View profile')">
                                         <Eye class="w-4 h-4" />
                                     </Button>
                                 </Link>
@@ -390,7 +390,7 @@ const getUserStatus = (userId: string): UserStatus => {
                                     v-if="$page.props.auth.user.is_admin && !user.is_admin && user.active"
                                     variant="ghost"
                                     size="icon"
-                                    :title="__('Impersonate')"
+                                    :title="__('Impersonate')" :aria-label="__('Impersonate')"
                                     @click="impersonate(user.id)"
                                 >
                                     <User class="w-4 h-4" />
@@ -400,7 +400,7 @@ const getUserStatus = (userId: string): UserStatus => {
                                     variant="ghost"
                                     size="icon"
                                     :disabled="sendingInvitation === user.id"
-                                    :title="__('Resend invitation')"
+                                    :title="__('Resend invitation')" :aria-label="__('Resend invitation')"
                                     @click="copyInvitation(user, true)"
                                 >
                                     <Mail class="w-4 h-4" />
@@ -410,7 +410,7 @@ const getUserStatus = (userId: string): UserStatus => {
                                     variant="ghost"
                                     size="icon"
                                     :disabled="sendingInvitation === user.id"
-                                    :title="__('Copy invitation link')"
+                                    :title="__('Copy invitation link')" :aria-label="__('Copy invitation link')"
                                     @click="copyInvitation(user, false)"
                                 >
                                     <Copy class="w-4 h-4" />
@@ -419,7 +419,7 @@ const getUserStatus = (userId: string): UserStatus => {
                                     v-if="can.delete && !user.is_admin"
                                     variant="ghost"
                                     size="icon"
-                                    :title="__('Deactivate')"
+                                    :title="__('Deactivate')" :aria-label="__('Deactivate')"
                                     @click="deactivateUser(user.id)"
                                 >
                                     <Trash2 class="w-4 h-4 text-destructive" />
@@ -451,19 +451,32 @@ const getUserStatus = (userId: string): UserStatus => {
 
                 <div class="grid gap-4 py-4">
                     <div class="grid gap-2">
-                        <label class="text-sm font-medium">{{ __('Name') }}</label>
-                        <Input v-model="form.name" :placeholder="__('User name')" />
-                        <p v-if="form.errors.name" class="text-sm text-destructive">{{ form.errors.name }}</p>
+                        <label for="new-user-name" class="text-sm font-medium">{{ __('Name') }}</label>
+                        <Input
+                            id="new-user-name"
+                            v-model="form.name"
+                            :placeholder="__('User name')"
+                            :aria-invalid="!!form.errors.name"
+                            :aria-describedby="form.errors.name ? 'new-user-name-error' : undefined"
+                        />
+                        <p v-if="form.errors.name" id="new-user-name-error" role="alert" class="text-sm text-destructive">{{ form.errors.name }}</p>
                     </div>
                     <div class="grid gap-2">
-                        <label class="text-sm font-medium">{{ __('Email') }}</label>
-                        <Input v-model="form.email" type="email" :placeholder="__('email@example.com')" />
-                        <p v-if="form.errors.email" class="text-sm text-destructive">{{ form.errors.email }}</p>
+                        <label for="new-user-email" class="text-sm font-medium">{{ __('Email') }}</label>
+                        <Input
+                            id="new-user-email"
+                            v-model="form.email"
+                            type="email"
+                            :placeholder="__('email@example.com')"
+                            :aria-invalid="!!form.errors.email"
+                            :aria-describedby="form.errors.email ? 'new-user-email-error' : undefined"
+                        />
+                        <p v-if="form.errors.email" id="new-user-email-error" role="alert" class="text-sm text-destructive">{{ form.errors.email }}</p>
                     </div>
                     <div v-if="can.assignAccess" class="grid gap-2">
-                        <label class="text-sm font-medium">{{ __('Role') }} *</label>
+                        <label for="new-user-role" class="text-sm font-medium">{{ __('Role') }} *</label>
                         <Select v-model="form.role_id">
-                            <SelectTrigger>
+                            <SelectTrigger id="new-user-role">
                                 <SelectValue :placeholder="__('Select a role')" />
                             </SelectTrigger>
                             <SelectContent>

@@ -76,9 +76,11 @@ const closeModal = () => {
                         type="password"
                         :placeholder="__('Password')"
                         @keyup.enter="deleteUser"
+                                :aria-invalid="!!form.errors.password"
+                                :aria-describedby="form.errors.password ? 'password-error' : undefined"
                     />
 
-                    <p v-if="form.errors.password" class="text-sm text-destructive">
+                    <p v-if="form.errors.password" id="password-error" role="alert" class="text-sm text-destructive">
                         {{ form.errors.password }}
                     </p>
                 </div>

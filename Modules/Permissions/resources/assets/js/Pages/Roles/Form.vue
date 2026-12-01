@@ -187,7 +187,7 @@ const submit = (): void => {
         <template #header>
             <div class="flex items-center gap-4">
                 <Link :href="route('system.permissions.index')">
-                    <Button variant="ghost" size="icon">
+                    <Button variant="ghost" size="icon" :aria-label="__('Back')">
                         <ArrowLeft class="w-4 h-4" />
                     </Button>
                 </Link>
@@ -289,13 +289,16 @@ const submit = (): void => {
                         </CardHeader>
                         <CardContent class="space-y-4">
                             <div class="grid gap-2">
-                                <label class="text-sm font-medium">{{ __('Name') }}</label>
+                                <label for="role-name" class="text-sm font-medium">{{ __('Name') }}</label>
                                 <Input
+                                    id="role-name"
                                     v-model="form.name"
                                     :placeholder="__('ex: Developer, Manager, Admin')"
                                     :disabled="isSaving"
+                                    :aria-invalid="!!errors.name"
+                                    :aria-describedby="errors.name ? 'role-name-error' : undefined"
                                 />
-                                <p v-if="errors.name" class="text-sm text-destructive">{{ errors.name }}</p>
+                                <p v-if="errors.name" id="role-name-error" role="alert" class="text-sm text-destructive">{{ errors.name }}</p>
                             </div>
 
                             <!-- Summary of selected permissions -->

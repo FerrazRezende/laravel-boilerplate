@@ -41,7 +41,7 @@ const { isDark, toggleDark } = useDarkMode();
 
                 <div class="flex items-center gap-2">
                     <LanguageSwitcher />
-                    <Button variant="ghost" size="icon" @click="toggleDark">
+                    <Button variant="ghost" size="icon" @click="toggleDark" :aria-label="__('Toggle theme')">
                         <Sun v-if="isDark" class="h-5 w-5" />
                         <Moon v-else class="h-5 w-5" />
                     </Button>
@@ -70,8 +70,10 @@ const { isDark, toggleDark } = useDarkMode();
                                 autofocus
                                 autocomplete="name"
                                 :placeholder="__('Enter your name')"
+                                :aria-invalid="!!form.errors.name"
+                                :aria-describedby="form.errors.name ? 'name-error' : undefined"
                             />
-                            <p v-if="form.errors.name" class="text-sm text-destructive">
+                            <p v-if="form.errors.name" id="name-error" role="alert" class="text-sm text-destructive">
                                 {{ form.errors.name }}
                             </p>
                         </div>
@@ -85,8 +87,10 @@ const { isDark, toggleDark } = useDarkMode();
                                 required
                                 autocomplete="email"
                                 :placeholder="__('Enter your email')"
+                                :aria-invalid="!!form.errors.email"
+                                :aria-describedby="form.errors.email ? 'email-error' : undefined"
                             />
-                            <p v-if="form.errors.email" class="text-sm text-destructive">
+                            <p v-if="form.errors.email" id="email-error" role="alert" class="text-sm text-destructive">
                                 {{ form.errors.email }}
                             </p>
                         </div>
@@ -100,8 +104,10 @@ const { isDark, toggleDark } = useDarkMode();
                                 required
                                 autocomplete="new-password"
                                 :placeholder="__('Enter your password')"
+                                :aria-invalid="!!form.errors.password"
+                                :aria-describedby="form.errors.password ? 'password-error' : undefined"
                             />
-                            <p v-if="form.errors.password" class="text-sm text-destructive">
+                            <p v-if="form.errors.password" id="password-error" role="alert" class="text-sm text-destructive">
                                 {{ form.errors.password }}
                             </p>
                         </div>
@@ -115,8 +121,10 @@ const { isDark, toggleDark } = useDarkMode();
                                 required
                                 autocomplete="new-password"
                                 :placeholder="__('Confirm password')"
+                                :aria-invalid="!!form.errors.password_confirmation"
+                                :aria-describedby="form.errors.password_confirmation ? 'password_confirmation-error' : undefined"
                             />
-                            <p v-if="form.errors.password_confirmation" class="text-sm text-destructive">
+                            <p v-if="form.errors.password_confirmation" id="password_confirmation-error" role="alert" class="text-sm text-destructive">
                                 {{ form.errors.password_confirmation }}
                             </p>
                         </div>

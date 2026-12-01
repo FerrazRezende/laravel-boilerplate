@@ -53,9 +53,11 @@ const updatePassword = () => {
                     v-model="form.current_password"
                     type="password"
                     autocomplete="current-password"
+                                :aria-invalid="!!form.errors.current_password"
+                                :aria-describedby="form.errors.current_password ? 'current_password-error' : undefined"
                 />
 
-                <p v-if="form.errors.current_password" class="text-sm text-destructive">
+                <p v-if="form.errors.current_password" id="current_password-error" role="alert" class="text-sm text-destructive">
                     {{ form.errors.current_password }}
                 </p>
             </div>
@@ -69,9 +71,11 @@ const updatePassword = () => {
                     v-model="form.password"
                     type="password"
                     autocomplete="new-password"
+                                :aria-invalid="!!form.errors.password"
+                                :aria-describedby="form.errors.password ? 'password-error' : undefined"
                 />
 
-                <p v-if="form.errors.password" class="text-sm text-destructive">
+                <p v-if="form.errors.password" id="password-error" role="alert" class="text-sm text-destructive">
                     {{ form.errors.password }}
                 </p>
             </div>
@@ -84,9 +88,11 @@ const updatePassword = () => {
                     v-model="form.password_confirmation"
                     type="password"
                     autocomplete="new-password"
+                                :aria-invalid="!!form.errors.password_confirmation"
+                                :aria-describedby="form.errors.password_confirmation ? 'password_confirmation-error' : undefined"
                 />
 
-                <p v-if="form.errors.password_confirmation" class="text-sm text-destructive">
+                <p v-if="form.errors.password_confirmation" id="password_confirmation-error" role="alert" class="text-sm text-destructive">
                     {{ form.errors.password_confirmation }}
                 </p>
             </div>

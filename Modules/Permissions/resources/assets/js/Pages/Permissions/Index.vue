@@ -208,7 +208,7 @@ const pageTitle = computed(() => __('Permissions'));
                                             <Button
                                                 variant="ghost"
                                                 size="icon"
-                                                :title="__('Edit')"
+                                                :title="__('Edit')" :aria-label="__('Edit')"
                                             >
                                                 <Pencil class="w-4 h-4" />
                                             </Button>
@@ -216,7 +216,7 @@ const pageTitle = computed(() => __('Permissions'));
                                         <Button
                                             variant="ghost"
                                             size="icon"
-                                            :title="__('Delete')"
+                                            :title="__('Delete')" :aria-label="__('Delete')"
                                             :disabled="role.users_count > 0"
                                             @click="openDeleteRoleDialog(role)"
                                         >

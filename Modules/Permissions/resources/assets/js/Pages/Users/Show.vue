@@ -97,7 +97,7 @@ const effectiveStatus = computed<UserStatus>(() => (isOnline.value ? userStatus.
 
 const statusRingColor = computed(() => {
   const colors: Record<UserStatus, string> = {
-    online: 'ring-green-500',
+    online: 'ring-green-600',
     away: 'ring-yellow-500',
     busy: 'ring-red-500',
     offline: 'ring-gray-300',
@@ -399,7 +399,7 @@ const userInitials = computed(() => {
         <template #header>
             <div class="flex items-center gap-4">
                 <Link :href="route('system.users.index')">
-                    <Button variant="ghost" size="icon">
+                    <Button variant="ghost" size="icon" :aria-label="__('Back')">
                         <ArrowLeft class="w-4 h-4" />
                     </Button>
                 </Link>

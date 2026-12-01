@@ -40,6 +40,9 @@ async function submit() {
     <div class="flex flex-col">
         <div
             ref="scroller"
+            role="log"
+            aria-live="polite"
+            aria-atomic="false"
             class="flex flex-col gap-3 overflow-y-auto rounded-lg border border-border bg-muted/30 p-4"
             :class="heightClass"
         >
@@ -65,7 +68,7 @@ async function submit() {
             </div>
         </div>
 
-        <p v-if="error" class="mt-2 text-sm text-destructive">{{ error }}</p>
+        <p v-if="error" role="alert" class="mt-2 text-sm text-destructive">{{ error }}</p>
 
         <form class="mt-3 flex items-center gap-2" @submit.prevent="submit">
             <input

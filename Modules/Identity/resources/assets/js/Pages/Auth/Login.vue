@@ -46,7 +46,7 @@ const { isDark, toggleDark } = useDarkMode();
 
                 <div class="flex items-center gap-2">
                     <LanguageSwitcher />
-                    <Button variant="ghost" size="icon" @click="toggleDark">
+                    <Button variant="ghost" size="icon" @click="toggleDark" :aria-label="__('Toggle theme')">
                         <Sun v-if="isDark" class="h-5 w-5" />
                         <Moon v-else class="h-5 w-5" />
                     </Button>
@@ -79,8 +79,10 @@ const { isDark, toggleDark } = useDarkMode();
                                 autofocus
                                 autocomplete="email"
                                 :placeholder="__('Enter your email')"
+                                :aria-invalid="!!form.errors.email"
+                                :aria-describedby="form.errors.email ? 'email-error' : undefined"
                             />
-                            <p v-if="form.errors.email" class="text-sm text-destructive">
+                            <p v-if="form.errors.email" id="email-error" role="alert" class="text-sm text-destructive">
                                 {{ form.errors.email }}
                             </p>
                         </div>
@@ -94,8 +96,10 @@ const { isDark, toggleDark } = useDarkMode();
                                 required
                                 autocomplete="current-password"
                                 :placeholder="__('Password')"
+                                :aria-invalid="!!form.errors.password"
+                                :aria-describedby="form.errors.password ? 'password-error' : undefined"
                             />
-                            <p v-if="form.errors.password" class="text-sm text-destructive">
+                            <p v-if="form.errors.password" id="password-error" role="alert" class="text-sm text-destructive">
                                 {{ form.errors.password }}
                             </p>
                         </div>

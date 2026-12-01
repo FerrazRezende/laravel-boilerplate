@@ -92,7 +92,7 @@ onMounted(() => {
 <template>
     <DropdownMenu>
         <DropdownMenuTrigger as-child>
-            <Button variant="ghost" size="icon" class="relative">
+            <Button variant="ghost" size="icon" class="relative" :aria-label="__('Notifications')">
                 <Bell class="h-5 w-5" />
                 <Badge
                     v-if="unreadCount > 0"

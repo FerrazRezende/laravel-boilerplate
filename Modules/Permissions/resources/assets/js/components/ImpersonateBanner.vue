@@ -14,7 +14,7 @@ const stopImpersonating = (): void => {
 </script>
 
 <template>
-    <div class="border-b border-amber-500/20 bg-amber-500/10 px-4 py-3 flex items-center justify-center gap-4">
+    <div role="status" aria-live="polite" class="border-b border-amber-500/20 bg-amber-500/10 px-4 py-3 flex items-center justify-center gap-4">
         <div class="flex items-center gap-2">
             <AlertTriangle class="h-4 w-4 text-amber-600 dark:text-amber-500" />
             <span class="text-sm font-medium text-amber-900 dark:text-amber-100">
@@ -28,7 +28,7 @@ const stopImpersonating = (): void => {
             @click="stopImpersonating"
         >
             <LogOut class="mr-2 h-4 w-4" />
-            {{ __('Logout') }}
+            {{ __('Stop impersonating') }}
         </Button>
     </div>
 </template>

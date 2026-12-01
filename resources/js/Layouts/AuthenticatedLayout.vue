@@ -130,6 +130,13 @@ const initials = (name: string): string => {
 <template>
     <Head :title="title" />
 
+    <a
+        href="#main-content"
+        class="sr-only rounded-md bg-primary px-4 py-2 text-primary-foreground focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60]"
+    >
+        {{ __('Skip to content') }}
+    </a>
+
     <div class="flex min-h-screen bg-background">
         <!-- Sidebar -->
         <aside
@@ -149,6 +156,8 @@ const initials = (name: string): string => {
                     variant="ghost"
                     size="icon"
                     class="h-9 w-9 shrink-0"
+                    :aria-label="__('Toggle sidebar')"
+                    :aria-expanded="!collapsed"
                     @click="toggleSidebar"
                 >
                     <PanelLeftClose v-if="!collapsed" class="h-4 w-4" />
@@ -211,7 +220,7 @@ const initials = (name: string): string => {
         <!-- Main Content -->
         <ChatBubble v-if="activeFeatures?.includes('ai')" />
 
-        <main :class="['flex-1 transition-all duration-300 flex flex-col', collapsed ? 'ml-16' : 'ml-64']">
+        <main id="main-content" tabindex="-1" :class="['flex-1 transition-all duration-300 flex flex-col', collapsed ? 'ml-16' : 'ml-64']">
             <!-- Impersonate Banner -->
             <ImpersonateBanner
                 v-if="impersonating?.is_impersonating"
@@ -225,7 +234,7 @@ const initials = (name: string): string => {
                 <div class="flex items-center gap-2">
                     <NotificationCenter />
                     <LanguageSwitcher />
-                    <Button variant="ghost" size="icon" @click="toggleDark">
+                    <Button variant="ghost" size="icon" :aria-label="__('Toggle theme')" @click="toggleDark">
                         <Sun v-if="isDark" class="h-5 w-5" />
                         <Moon v-else class="h-5 w-5" />
                     </Button>

@@ -117,6 +117,7 @@ const getStrategyBadgeVariant = (strategy: string): 'default' | 'secondary' | 'o
                             <Switch
                                 :model-value="feature.is_active"
                                 :disabled="!can.update || toggling === feature.name"
+                                :aria-label="feature.display_name"
                                 @update:model-value="toggleFeature(feature)"
                             />
                         </TableCell>
@@ -129,7 +130,7 @@ const getStrategyBadgeVariant = (strategy: string): 'default' | 'secondary' | 'o
                             <span v-if="feature.strategy === 'percentage'" class="text-sm">
                                 {{ feature.percentage }}%
                             </span>
-                            <span v-else-if="feature.strategy === 'all'" class="text-sm text-green-500">
+                            <span v-else-if="feature.strategy === 'all'" class="text-sm text-green-700 dark:text-green-400">
                                 100%
                             </span>
                             <span v-else class="text-sm text-muted-foreground">

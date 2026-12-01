@@ -85,7 +85,7 @@ const statusDotSize = computed(() => {
  */
 const statusColorClass = computed(() => {
   const colors: Record<UserStatus, string> = {
-    online: 'bg-green-500',
+    online: 'bg-green-600',
     away: 'bg-yellow-500',
     busy: 'bg-red-500',
     offline: 'bg-gray-400',

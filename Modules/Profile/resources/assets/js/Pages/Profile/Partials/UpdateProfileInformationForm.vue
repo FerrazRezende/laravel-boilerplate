@@ -115,9 +115,11 @@ const removePhoto = () => {
                             required
                             autofocus
                             autocomplete="name"
+                                :aria-invalid="!!form.errors.name"
+                                :aria-describedby="form.errors.name ? 'name-error' : undefined"
                         />
 
-                        <p v-if="form.errors.name" class="text-sm text-destructive">
+                        <p v-if="form.errors.name" id="name-error" role="alert" class="text-sm text-destructive">
                             {{ form.errors.name }}
                         </p>
                     </div>
@@ -131,9 +133,11 @@ const removePhoto = () => {
                             v-model="form.email"
                             required
                             autocomplete="username"
+                                :aria-invalid="!!form.errors.email"
+                                :aria-describedby="form.errors.email ? 'email-error' : undefined"
                         />
 
-                        <p v-if="form.errors.email" class="text-sm text-destructive">
+                        <p v-if="form.errors.email" id="email-error" role="alert" class="text-sm text-destructive">
                             {{ form.errors.email }}
                         </p>
                     </div>

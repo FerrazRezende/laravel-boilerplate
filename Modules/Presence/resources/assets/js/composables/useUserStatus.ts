@@ -33,7 +33,7 @@ export function useUserStatus() {
    */
   const statusColor = computed(() => {
     const colors: Record<UserStatus, string> = {
-      online: 'text-green-500',
+      online: 'text-green-600 dark:text-green-400',
       away: 'text-yellow-500',
       busy: 'text-red-500',
       offline: 'text-gray-400',
@@ -46,7 +46,7 @@ export function useUserStatus() {
    */
   const statusBgColor = computed(() => {
     const colors: Record<UserStatus, string> = {
-      online: 'bg-green-500',
+      online: 'bg-green-600',
       away: 'bg-yellow-500',
       busy: 'bg-red-500',
       offline: 'bg-gray-400',

@@ -48,8 +48,10 @@ const submit = () => {
                     required
                     autofocus
                     autocomplete="username"
+                                :aria-invalid="!!form.errors.email"
+                                :aria-describedby="form.errors.email ? 'email-error' : undefined"
                 />
-                <p v-if="form.errors.email" class="text-sm text-destructive">
+                <p v-if="form.errors.email" id="email-error" role="alert" class="text-sm text-destructive">
                     {{ form.errors.email }}
                 </p>
             </div>
@@ -62,8 +64,10 @@ const submit = () => {
                     v-model="form.password"
                     required
                     autocomplete="new-password"
+                                :aria-invalid="!!form.errors.password"
+                                :aria-describedby="form.errors.password ? 'password-error' : undefined"
                 />
-                <p v-if="form.errors.password" class="text-sm text-destructive">
+                <p v-if="form.errors.password" id="password-error" role="alert" class="text-sm text-destructive">
                     {{ form.errors.password }}
                 </p>
             </div>
@@ -76,8 +80,10 @@ const submit = () => {
                     v-model="form.password_confirmation"
                     required
                     autocomplete="new-password"
+                                :aria-invalid="!!form.errors.password_confirmation"
+                                :aria-describedby="form.errors.password_confirmation ? 'password_confirmation-error' : undefined"
                 />
-                <p v-if="form.errors.password_confirmation" class="text-sm text-destructive">
+                <p v-if="form.errors.password_confirmation" id="password_confirmation-error" role="alert" class="text-sm text-destructive">
                     {{ form.errors.password_confirmation }}
                 </p>
             </div>

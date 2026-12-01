@@ -374,5 +374,9 @@
     "Next": "Next",
     "Page :current of :last": "Page :current of :last",
     "Welcome, :name!": "Welcome, :name!",
-    "Close": "Close"
+    "Close": "Close",
+    "Back": "Back",
+    "Toggle sidebar": "Toggle sidebar",
+    "Skip to content": "Skip to content",
+    "Stop impersonating": "Stop impersonating"
 }

@@ -199,7 +199,7 @@ const formatDate = (dateString: string) => {
 const getActionBadge = (action: FeatureHistoryAction) => {
     switch (action) {
         case 'activated':
-            return { variant: 'default', label: __('Activated'), class: 'bg-green-500/10 text-green-500' };
+            return { variant: 'default', label: __('Activated'), class: 'bg-green-600/10 text-green-700 dark:text-green-400' };
         case 'deactivated':
             return { variant: 'outline', label: __('Deactivated'), class: '' };
         case 'updated':
@@ -245,7 +245,7 @@ const accessDisplay = computed(() => {
         <template #header>
             <div class="flex items-center gap-4">
                 <Link :href="route('system.features.index')">
-                    <Button variant="ghost" size="icon">
+                    <Button variant="ghost" size="icon" :aria-label="__('Back')">
                         <ArrowLeft class="h-4 w-4" />
                     </Button>
                 </Link>
@@ -272,7 +272,7 @@ const accessDisplay = computed(() => {
                         <div class="flex items-center gap-4">
                             <Badge
                                 :variant="feature.is_active ? 'default' : 'outline'"
-                                :class="feature.is_active ? 'bg-green-500/10 text-green-500' : ''"
+                                :class="feature.is_active ? 'bg-green-600/10 text-green-700 dark:text-green-400' : ''"
                                 class="text-base px-4 py-1"
                             >
                                 {{ feature.is_active ? __('Active') : __('Inactive') }}
@@ -460,7 +460,7 @@ const accessDisplay = computed(() => {
                 </CardHeader>
                 <CardContent>
                     <div v-if="accessDisplay.type === 'all'" class="text-center py-8">
-                        <div class="text-green-500 font-semibold text-lg mb-2">
+                        <div class="text-green-700 dark:text-green-400 font-semibold text-lg mb-2">
                             {{ __('All users are seeing this feature') }}
                         </div>
                         <p class="text-muted-foreground text-sm">
