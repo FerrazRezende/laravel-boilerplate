@@ -15,7 +15,7 @@ use Tests\TestCase;
  */
 class StripRepoDocsTest extends TestCase
 {
-    private const REPO_ONLY = ['MODULES.md', 'AI.md', 'QUEUES.md'];
+    private const REPO_ONLY = ['MODULES.md', 'AI.md', 'QUEUES.md', 'GLOSSARY.md'];
 
     private string $workDir;
 
@@ -37,6 +37,9 @@ class StripRepoDocsTest extends TestCase
                 copy(base_path($doc), "{$this->workDir}/{$doc}");
             }
         }
+
+        mkdir($this->workDir.'/docs/adr', 0755, true);
+        copy(base_path('docs/adr/0001-mobile-bff-por-modulo.md'), $this->workDir.'/docs/adr/0001-mobile-bff-por-modulo.md');
 
         copy(base_path('scripts/strip-repo-docs.php'), "{$this->workDir}/scripts/strip-repo-docs.php");
 
@@ -71,6 +74,11 @@ class StripRepoDocsTest extends TestCase
         foreach (self::REPO_ONLY as $doc) {
             $this->assertFileDoesNotExist("{$this->workDir}/{$doc}");
         }
+    }
+
+    public function test_the_decision_records_do_not_ship(): void
+    {
+        $this->assertDirectoryDoesNotExist("{$this->workDir}/docs");
     }
 
     public function test_the_conventions_do_ship(): void
