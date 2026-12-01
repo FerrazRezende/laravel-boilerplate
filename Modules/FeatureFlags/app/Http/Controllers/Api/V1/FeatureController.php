@@ -39,6 +39,7 @@ class FeatureController extends Controller
         $user = $request->user();
 
         abort_unless($user, 401, 'Unauthenticated');
+        abort_unless($this->featureService->getFeature($feature), 404, 'Feature not found');
 
         $isActive = $this->featureService->isActiveForUser($feature, $user);
 

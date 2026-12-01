@@ -7,6 +7,7 @@ namespace Modules\FeatureFlags\Tests\Feature;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Laravel\Pennant\Feature;
+use Modules\FeatureFlags\Models\FeatureHistory;
 use Modules\FeatureFlags\Models\FeatureSetting;
 use Modules\FeatureFlags\Providers\FeatureFlagsServiceProvider;
 use Modules\FeatureFlags\Services\FeatureFlagService;
@@ -159,5 +160,130 @@ class FeatureFlagTest extends TestCase
         $this->actingAs($user)
             ->get('/dashboard')
             ->assertInertia(fn ($page) => $page->where('activeFeatures', [self::FEATURE]));
+    }
+
+    public function test_switching_a_flag_back_on_keeps_its_percentage(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        $this->service()->activate(self::FEATURE, ['strategy' => 'percentage', 'percentage' => 10], $admin);
+        $this->service()->deactivate(self::FEATURE, $admin);
+
+        $feature = $this->service()->getFeature(self::FEATURE);
+        $this->assertSame('percentage', $feature['strategy']);
+        $this->assertSame(10, $feature['percentage']);
+
+        // This is what the list switch sends when it resumes the flag.
+        $this->service()->activate(self::FEATURE, [
+            'strategy' => $feature['strategy'],
+            'percentage' => $feature['percentage'],
+        ], $admin);
+
+        $this->assertSame(10, $this->service()->getFeature(self::FEATURE)['percentage']);
+    }
+
+    public function test_activating_cannot_use_the_inactive_strategy(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        $this->actingAs($admin)
+            ->postJson('/system/features/'.self::FEATURE.'/activate', ['strategy' => 'inactive'])
+            ->assertUnprocessable();
+    }
+
+    public function test_changing_strategy_clears_the_previous_strategy_fields(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $user = User::factory()->create();
+
+        $this->service()->activate(self::FEATURE, ['strategy' => 'users', 'user_ids' => [(string) $user->id]], $admin);
+        $this->service()->activate(self::FEATURE, ['strategy' => 'percentage', 'percentage' => 50], $admin);
+
+        $setting = FeatureSetting::where('feature_name', self::FEATURE)->firstOrFail();
+        $this->assertNull($setting->user_ids);
+
+        $this->service()->activate(self::FEATURE, ['strategy' => 'all'], $admin);
+
+        $setting->refresh();
+        $this->assertSame(0, $setting->percentage);
+        $this->assertNull($setting->user_ids);
+    }
+
+    public function test_the_percentage_salt_makes_each_flag_pick_a_different_slice(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        for ($i = 0; $i < 100; $i++) {
+            User::factory()->create();
+        }
+
+        $users = User::orderBy('id')->get();
+
+        $this->service()->activate(self::FEATURE, ['strategy' => 'percentage', 'percentage' => 50], $admin);
+        $first = $this->service()->usersWithAccess(self::FEATURE, $users)->pluck('id')->all();
+
+        config()->set('features.definitions.other-feature', [
+            'name' => 'Other Feature',
+            'description' => 'Exists only for this test.',
+            'implemented_at' => null,
+        ]);
+
+        $this->service()->activate('other-feature', ['strategy' => 'percentage', 'percentage' => 50], $admin);
+        $second = $this->service()->usersWithAccess('other-feature', $users)->pluck('id')->all();
+
+        $this->assertNotSame($first, $second);
+    }
+
+    public function test_history_records_the_real_previous_state(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        // In testing every implemented flag is on by default, so deactivating
+        // one that never had a setting is a real on -> off change.
+        $this->service()->deactivate(self::FEATURE, $admin);
+
+        $history = FeatureHistory::firstOrFail();
+        $this->assertTrue($history->previous_state['is_active']);
+        $this->assertFalse($history->new_state['is_active']);
+    }
+
+    public function test_an_unknown_flag_is_a_404_in_the_admin_api(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        $this->actingAs($admin)
+            ->postJson('/system/features/not.a.feature/activate', ['strategy' => 'all'])
+            ->assertNotFound();
+    }
+
+    public function test_an_unknown_flag_is_a_404_in_the_public_api(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user, 'sanctum')
+            ->getJson('/api/v1/features/not-a-feature')
+            ->assertNotFound();
+    }
+
+    public function test_a_changed_environment_default_reaches_an_already_resolved_flag(): void
+    {
+        config()->set('app.env', 'production');
+        config()->set('features.first_deploy_date', '2025-01-01');
+        config()->set('features.definitions', [
+            self::FEATURE => [
+                'name' => 'Demo Feature',
+                'description' => 'Exists only for this test.',
+                'implemented_at' => '2026-01-01',
+            ],
+        ]);
+        (new FeatureFlagsServiceProvider($this->app))->boot();
+
+        $user = User::factory()->create();
+        $this->assertFalse($this->service()->isActiveForUser(self::FEATURE, $user));
+
+        config()->set('features.first_deploy_date', '2027-01-01');
+        (new FeatureFlagsServiceProvider($this->app))->boot();
+
+        $this->assertTrue($this->service()->isActiveForUser(self::FEATURE, $user));
     }
 }

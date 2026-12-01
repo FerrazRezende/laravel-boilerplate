@@ -13,7 +13,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import type { FeatureCollection } from '@/types/feature';
+import type { Feature, FeatureCollection } from '@/types/feature';
 import { useToast } from '@/composables/useToast';
 
 defineProps<{
@@ -24,24 +24,32 @@ defineProps<{
 const toggling = ref<string | null>(null);
 const toast = useToast();
 
-const toggleFeature = (featureName: string, currentlyActive: boolean): void => {
-    toggling.value = featureName;
+const toggleFeature = (feature: Feature): void => {
+    toggling.value = feature.name;
 
-    const url = currentlyActive
-        ? route('system.features.deactivate', featureName)
-        : route('system.features.activate', featureName);
+    const url = feature.is_active
+        ? route('system.features.deactivate', feature.name)
+        : route('system.features.activate', feature.name);
 
-    router.post(url, { strategy: 'all' }, {
+    // Turning a flag off keeps its rollout; turning it back on must resume
+    // that same rollout instead of silently widening it to everyone.
+    const strategy = feature.strategy === 'inactive' ? 'all' : feature.strategy;
+
+    router.post(url, {
+        strategy,
+        percentage: feature.percentage,
+        user_ids: feature.user_ids,
+    }, {
         preserveScroll: true,
         only: ['features'],
         onSuccess: () => {
-            const message = currentlyActive
+            const message = feature.is_active
                 ? __('Feature disabled successfully')
                 : __('Feature enabled successfully');
             toast.success(message);
         },
         onError: () => {
-            const errorMessage = currentlyActive
+            const errorMessage = feature.is_active
                 ? __('Error deactivating feature')
                 : __('Error activating feature');
             toast.error(errorMessage);
@@ -107,7 +115,7 @@ const getStrategyBadgeVariant = (strategy: string): 'default' | 'secondary' | 'o
                             <Switch
                                 :model-value="feature.is_active"
                                 :disabled="!can.update || toggling === feature.name"
-                                @update:model-value="toggleFeature(feature.name, feature.is_active)"
+                                @update:model-value="toggleFeature(feature)"
                             />
                         </TableCell>
                         <TableCell>
