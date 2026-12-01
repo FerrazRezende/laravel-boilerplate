@@ -21,7 +21,7 @@ import {
     Copy,
     Check,
     ArrowRight,
-} from 'lucide-vue-next';
+} from '@lucide/vue';
 
 defineProps({
     canLogin: Boolean,

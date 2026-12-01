@@ -22,7 +22,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Plus, Pencil, Trash2, Search, Info } from 'lucide-vue-next';
+import { Plus, Pencil, Trash2, Search, Info } from '@lucide/vue';
 import { useToast } from 'vue-toastification';
 
 interface Permission {

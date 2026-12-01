@@ -15,7 +15,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
-import { ArrowLeft, Shield, ShieldCheck, Key, Loader2, Activity, User } from 'lucide-vue-next';
+import { ArrowLeft, Shield, ShieldCheck, Key, Loader2, Activity, User } from '@lucide/vue';
 import PvTabs from '@/components/ui/pv-tabs/PvTabs.vue';
 import PvTabsContent from '@/components/ui/pv-tabs/PvTabsContent.vue';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';

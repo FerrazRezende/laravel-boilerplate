@@ -36,7 +36,7 @@ import {
     Trash2,
     Plus,
     Search,
-} from 'lucide-vue-next';
+} from '@lucide/vue';
 import UserAvatarWithStatus from '@modules/Presence/resources/assets/js/components/UserAvatarWithStatus.vue';
 import { useEchoChannels } from '@modules/Presence/resources/assets/js/composables/useEchoChannels';
 import { onlineUserIds } from '@modules/Presence/resources/assets/js/composables/useOnlinePresence';

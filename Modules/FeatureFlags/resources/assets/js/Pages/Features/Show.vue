@@ -38,7 +38,7 @@ import {
 } from '@/components/ui/select';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { ArrowLeft, Play, Square, History, UserPlus, X, Users } from 'lucide-vue-next';
+import { ArrowLeft, Play, Square, History, UserPlus, X, Users } from '@lucide/vue';
 import { ref, computed, watch, nextTick } from 'vue';
 import type { Feature } from '@/types/feature';
 import { useToast } from '@/composables/useToast';

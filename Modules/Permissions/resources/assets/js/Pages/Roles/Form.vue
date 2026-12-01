@@ -14,7 +14,7 @@ import {
     AccordionItem,
     AccordionTrigger,
 } from '@/components/ui/accordion';
-import { ArrowLeft, Loader2, Shield, Key } from 'lucide-vue-next';
+import { ArrowLeft, Loader2, Shield, Key } from '@lucide/vue';
 import { useToast } from 'vue-toastification';
 
 interface Permission {

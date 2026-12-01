@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { MessageCircle, X } from 'lucide-vue-next';
+import { MessageCircle, X } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
 import { __ } from '@/composables/useLang';
 import ChatPanel from './ChatPanel.vue';

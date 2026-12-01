@@ -10,7 +10,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Bell, CheckCheck, Loader2 } from 'lucide-vue-next';
+import { Bell, CheckCheck, Loader2 } from '@lucide/vue';
 import type { Notification } from '../types/notification';
 
 const notifications = ref<Notification[]>([]);

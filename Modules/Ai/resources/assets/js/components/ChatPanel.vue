@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue';
-import { Send } from 'lucide-vue-next';
+import { Send } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
 import { __ } from '@/composables/useLang';
 import { useChat } from '../composables/useChat';

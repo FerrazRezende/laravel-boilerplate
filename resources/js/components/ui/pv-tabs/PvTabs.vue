@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import * as Icons from 'lucide-vue-next';
+import * as Icons from '@lucide/vue';
 
 interface Tab {
     value: string;

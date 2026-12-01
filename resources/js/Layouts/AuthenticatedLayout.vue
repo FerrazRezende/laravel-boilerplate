@@ -10,7 +10,7 @@ import {
     PanelLeftClose,
     PanelLeft,
     Layers,
-} from 'lucide-vue-next';
+} from '@lucide/vue';
 import ImpersonateBanner from '@modules/Permissions/resources/assets/js/components/ImpersonateBanner.vue';
 import ChatBubble from '@modules/Ai/resources/assets/js/components/ChatBubble.vue';
 import { useDarkMode } from '@/composables/useDarkMode';

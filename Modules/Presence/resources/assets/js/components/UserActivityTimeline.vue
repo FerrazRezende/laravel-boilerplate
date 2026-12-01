@@ -12,7 +12,7 @@ import {
   Clock,
   ArrowRightLeft,
   FileText,
-} from 'lucide-vue-next';
+} from '@lucide/vue';
 import type { UserActivity, UserActivityType } from '../types/user-status';
 import { __ } from '@/utils/lang';
 
