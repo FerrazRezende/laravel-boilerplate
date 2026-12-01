@@ -21,20 +21,9 @@ class UserSeeder extends Seeder
             return;
         }
 
-        // Create God Admin user (system owner)
-        User::forceCreate([
-            'name' => 'Admin',
-            'email' => 'admin@boilerplate.com',
-            'password' => Hash::make('password'),
-            'email_verified_at' => now(),
-            'is_admin' => true,
-            'active' => true,
-            'password_changed_at' => now(),
-        ]);
+        $this->account('Admin', 'admin@boilerplate.com', isAdmin: true);
 
         // No default roles - admin creates them via UI
-
-        // Create 10 test users
         $users = [
             ['name' => 'Alice Santos', 'email' => 'alice@boilerplate.com'],
             ['name' => 'Bob Ferreira', 'email' => 'bob@boilerplate.com'],
@@ -49,15 +38,25 @@ class UserSeeder extends Seeder
         ];
 
         foreach ($users as $userData) {
-            User::forceCreate([
-                'name' => $userData['name'],
-                'email' => $userData['email'],
-                'password' => Hash::make('password'),
-                'email_verified_at' => now(),
-                'is_admin' => false,
-                'active' => true,
-                'password_changed_at' => now(),
-            ]);
+            $this->account($userData['name'], $userData['email'], isAdmin: false);
+        }
+    }
+
+    // Looks the account up first so running the seeder twice is harmless.
+    private function account(string $name, string $email, bool $isAdmin): void
+    {
+        $user = User::where('email', $email)->first() ?? User::forceCreate([
+            'name' => $name,
+            'email' => $email,
+            'password' => Hash::make('password'),
+            'email_verified_at' => now(),
+            'is_admin' => $isAdmin,
+            'active' => true,
+            'password_changed_at' => now(),
+        ]);
+
+        if (! $isAdmin) {
+            $user->assignRole('Read Only');
         }
     }
 }

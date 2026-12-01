@@ -46,7 +46,8 @@ They answer different questions and do not substitute for each other.
   flags themselves.
 - **RBAC** — inside a capability that exists, what may this user do?
   A Policy per model, permissions named `<resource>.{view,create,edit,delete}`,
-  seeded in `Modules/Permissions/database/seeders/RolePermissionSeeder.php`.
+  listed in `Modules/Permissions/database/seeders/RolePermissionSeeder.php`
+  and created by the migration that runs it (see "Seeders" below).
   Note `edit`, not `update` — this matches `usePermissions().canEdit()` on
   the frontend.
 
@@ -96,6 +97,20 @@ the controller sends, so the UI never disagrees with the Policy.
   purpose, since arriving via an emailed link already proves the address.
 - Return **404, not 403**, for records the user may not know exist. A 403
   confirms existence.
+
+## Seeders
+
+**A seeder never runs in production.** `DatabaseSeeder` refuses to when
+`app()->isProduction()`, and `UserSeeder` creates demo accounts that share a
+password. Seeders exist to give a dev database something to click on, and they
+must be safe to run twice.
+
+Data the app cannot run without (roles, permissions, lookup rows) goes in a
+**migration that calls the seeder inside it**, as
+`2026_12_01_000001_seed_default_roles_and_permissions.php` does. Migrations
+run everywhere, in order, exactly once. A seeder called that way must be
+idempotent (`firstOrCreate`, `syncPermissions`), and must not assume
+`$this->command` exists.
 
 ## Comments
 

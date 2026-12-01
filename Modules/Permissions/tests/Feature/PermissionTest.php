@@ -47,7 +47,7 @@ class PermissionTest extends TestCase
 
         // Worth pinning: a policy that checks a permission nobody seeded raises
         // PermissionDoesNotExist, so the user gets a 500 instead of a 403. Every
-        // permission a policy names must exist in RolePermissionSeeder.
+        // permission a policy names must exist in RolePermissionSeeder (which the roles migration runs).
         $this->expectException(PermissionDoesNotExist::class);
 
         $user->checkPermission('posts.publish');
