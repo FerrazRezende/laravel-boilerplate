@@ -109,11 +109,17 @@ class UserController extends Controller
      */
     public function update(UpdateUserRequest $request, User $user)
     {
-        if ($request->has('active') && ! $request->boolean('active') && $user->isLastActiveAdmin()) {
-            return $this->lastAdminResponse($request);
-        }
+        $attributes = $request->validated();
 
-        $user->update($request->validated());
+        if ($request->has('active') && ! $request->boolean('active')) {
+            unset($attributes['active']);
+
+            if (! $user->deactivateUnlessLastAdmin($attributes)) {
+                return $this->lastAdminResponse($request);
+            }
+        } else {
+            $user->update($attributes);
+        }
 
         if ($request->wantsJson()) {
             return new SystemUserResource($user->load('roles', 'permissions'));
@@ -179,12 +185,11 @@ class UserController extends Controller
     public function destroy(Request $request, User $user)
     {
         Gate::authorize('delete', $user);
-        if ($user->isLastActiveAdmin()) {
-            return $this->lastAdminResponse($request);
-        }
 
         // Deactivate instead of deleting
-        $user->update(['active' => false]);
+        if (! $user->deactivateUnlessLastAdmin()) {
+            return $this->lastAdminResponse($request);
+        }
 
         if ($request->wantsJson()) {
             return response()->json(['message' => __('User deactivated successfully')]);

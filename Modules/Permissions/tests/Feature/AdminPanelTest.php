@@ -128,4 +128,20 @@ class AdminPanelTest extends TestCase
 
         $this->assertAuthenticatedAs($admin);
     }
+
+    public function test_deleting_the_impersonated_user_ends_the_impersonation(): void
+    {
+        $admin = $this->admin();
+        $user = User::factory()->create();
+
+        $this->actingAs($admin)->post("/system/users/{$user->id}/impersonate");
+        $this->assertAuthenticatedAs($user);
+
+        $user->delete();
+
+        $this->get('/dashboard')->assertOk();
+
+        $this->assertAuthenticatedAs($admin);
+        $this->assertFalse(session()->has('impersonating_id'));
+    }
 }

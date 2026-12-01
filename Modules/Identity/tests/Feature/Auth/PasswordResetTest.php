@@ -67,6 +67,8 @@ class PasswordResetTest extends TestCase
                 ->assertSessionHasNoErrors()
                 ->assertRedirect(route('login'));
 
+            $this->assertNotNull($user->refresh()->password_changed_at);
+
             return true;
         });
     }

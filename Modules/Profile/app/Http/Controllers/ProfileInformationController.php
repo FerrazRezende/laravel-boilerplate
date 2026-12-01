@@ -54,25 +54,26 @@ class ProfileInformationController extends Controller
         ]);
 
         $user = $request->user();
+        $avatarPath = $user->getRawOriginal('avatar');
 
-        if ($user->isLastActiveAdmin()) {
+        // Delete first: if the last-admin guard refuses, the person stays
+        // signed in instead of landing on a 500 as a guest.
+        if (! $user->deleteUnlessLastAdmin()) {
             return back()->withErrors([
                 'password' => __('The last active admin cannot be deactivated or deleted.'),
             ]);
         }
 
-        $avatarPath = $user->getRawOriginal('avatar');
+        // logoutCurrentDevice() does not cycle the remember token, which would
+        // save() the model we just deleted and insert it again.
+        Auth::guard('web')->logoutCurrentDevice();
 
-        Auth::logout();
-
-        $user->delete();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
 
         if ($avatarPath) {
             $pictures->delete($avatarPath);
         }
-
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
 
         return Redirect::to('/');
     }

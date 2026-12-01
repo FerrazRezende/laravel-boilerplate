@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Modules\Identity\Database\Factories\UserFactory;
 use Spatie\Permission\Traits\HasRoles;
 
@@ -154,16 +155,54 @@ class User extends Authenticatable implements HasLocalePreference
      * Whether deactivating or deleting this user would leave nobody able to
      * reach /system. Inactive admins don't count: they cannot sign in.
      */
-    public function isLastActiveAdmin(): bool
+    public function deactivateUnlessLastAdmin(array $attributes = []): bool
     {
-        return $this->is_admin
-            && $this->isActive()
-            && static::query()->activeAdmins()->whereKeyNot($this->getKey())->doesntExist();
+        return $this->withActiveAdminLock(
+            fn () => $this->update([...$attributes, 'active' => false]),
+        );
+    }
+
+    public function deleteUnlessLastAdmin(): bool
+    {
+        return $this->withActiveAdminLock(fn () => $this->delete());
     }
 
     public function scopeActiveAdmins(Builder $query): void
     {
         $query->where('is_admin', true)->where('active', true);
+    }
+
+    /**
+     * Runs the mutation only while every active admin row is locked. Locking
+     * the whole set — not just the others — serialises two admins deleting
+     * themselves at the same time, which would otherwise each see a spare.
+     */
+    private function withActiveAdminLock(callable $callback): bool
+    {
+        return DB::transaction(function () use ($callback): bool {
+            if ($this->isActiveAdminWithNoSpare()) {
+                return false;
+            }
+
+            $callback();
+
+            return true;
+        });
+    }
+
+    private function isActiveAdminWithNoSpare(): bool
+    {
+        if (! $this->is_admin || ! $this->isActive()) {
+            return false;
+        }
+
+        $activeAdmins = static::query()
+            ->activeAdmins()
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->pluck('id');
+
+        return $activeAdmins->count() <= 1;
     }
 
     /**

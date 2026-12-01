@@ -22,6 +22,7 @@ class AccountDeletionTest extends TestCase
             ->assertSessionHasErrors('password');
 
         $this->assertNotNull($admin->fresh());
+        $this->assertAuthenticatedAs($admin);
     }
 
     public function test_an_admin_can_delete_their_account_while_another_remains(): void
@@ -46,5 +47,15 @@ class AccountDeletionTest extends TestCase
         $this->actingAs($user)->delete('/profile', ['password' => 'password']);
 
         Storage::disk('rustfs')->assertMissing('avatars/me.png');
+    }
+
+    public function test_the_guard_still_protects_the_last_admin_after_the_other_leaves(): void
+    {
+        $first = User::factory()->create(['is_admin' => true]);
+        $second = User::factory()->create(['is_admin' => true]);
+
+        $this->assertTrue($first->deleteUnlessLastAdmin());
+        $this->assertFalse($second->fresh()->deleteUnlessLastAdmin());
+        $this->assertNotNull($second->fresh());
     }
 }
