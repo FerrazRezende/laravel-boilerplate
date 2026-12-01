@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Presence\Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Redis;
 use Modules\Identity\Models\User;
 use Modules\Presence\Models\UserActivity;
 use Tests\TestCase;
@@ -44,6 +45,18 @@ class UserActivityTest extends TestCase
             1,
             UserActivity::forUser($user->id)->where('activity_type', 'page_view')->count(),
         );
+    }
+
+    public function test_the_page_view_throttle_expires_within_a_minute(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->get('/dashboard');
+
+        $ttl = Redis::ttl("user:{$user->id}:page_view_throttle");
+
+        $this->assertGreaterThan(0, $ttl);
+        $this->assertLessThanOrEqual(60, $ttl);
     }
 
     public function test_partial_reloads_are_not_recorded_as_page_views(): void
