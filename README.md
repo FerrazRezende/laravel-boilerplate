@@ -58,7 +58,7 @@ como o resto — o instalador é quem tira.
 | `--obs` | Mantém o módulo **Observability**: progresso de job ao vivo e a tela `/system/jobs`, com as filas, a capacidade de cada uma e o que está rodando |
 | `--ai` | Mantém o assistente: [Laravel AI SDK](https://laravel.com/docs/ai-sdk) com chat na landing page e dentro do app |
 | `--mvc` | Gera no layout MVC plano do Laravel, sem a camada de módulos |
-| `--ref` | Branch, tag ou commit do boilerplate a baixar (padrão: `main`) |
+| `--ref` | Branch, tag ou commit do boilerplate a baixar (padrão: a tag igual à versão do instalador; num checkout do instalador, `main`) |
 | `--force`, `-f` | Substitui o diretório de destino se ele já existir. O projeto antigo só sai do lugar quando o novo está pronto; `.`, `..`, a home e pastas que contêm o diretório atual são recusados |
 
 As flags combinam:
