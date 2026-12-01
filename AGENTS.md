@@ -294,7 +294,7 @@ in its own `lang/`, and it registers no global middleware. That is what keeps
 removal to a handful of needles — `Presence` is expensive to remove precisely
 because `Permissions` and `Profile` reach into it.
 
-**Docs that stay here.** `MODULES.md`, `AI.md` and `QUEUES.md` explain the
+**Docs that stay here.** `MODULES.md`, `AI.md`, `QUEUES.md`, `GLOSSARY.md` and `docs/adr/` explain the
 boilerplate on its GitHub page and are stripped from generated projects (so in a
 generated project they, and `JobsScreenTest`, will not exist) by
 `scripts/strip-repo-docs.php`, which the installer runs every time. `AGENTS.md`

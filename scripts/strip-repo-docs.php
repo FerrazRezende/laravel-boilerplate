@@ -5,7 +5,7 @@
  *
  *     php scripts/strip-repo-docs.php
  *
- * MODULES.md, AI.md and QUEUES.md explain the boilerplate to someone deciding
+ * MODULES.md, AI.md, QUEUES.md and GLOSSARY.md (plus docs/adr) explain the boilerplate to someone deciding
  * whether to use it — why it is modular, why job progress cannot live inside
  * Horizon, why the public chat cannot use a feature flag. That is reading for
  * the GitHub page, not baggage for every project generated from it.
@@ -27,13 +27,24 @@ function fail(string $message): never
     exit(1);
 }
 
-const REPO_ONLY = ['MODULES.md', 'AI.md', 'QUEUES.md'];
+const REPO_ONLY = ['MODULES.md', 'AI.md', 'QUEUES.md', 'GLOSSARY.md'];
 
 foreach (REPO_ONLY as $doc) {
     if (is_file($doc)) {
         unlink($doc);
         echo "  → removido {$doc}\n";
     }
+}
+
+// Decision records describe why the boilerplate is built the way it is, which a
+// generated project has no use for either.
+if (is_dir('docs/adr')) {
+    foreach (glob('docs/adr/*') ?: [] as $record) {
+        unlink($record);
+    }
+    rmdir('docs/adr');
+    @rmdir('docs');
+    echo "  → removido docs/adr\n";
 }
 
 // The README links two of them, and a dead link is worse than a missing page.
