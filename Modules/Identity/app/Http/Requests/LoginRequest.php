@@ -33,6 +33,13 @@ class LoginRequest extends FormRequest
         ];
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('email')) {
+            $this->merge(['email' => Str::lower((string) $this->input('email'))]);
+        }
+    }
+
     /**
      * Attempt to authenticate the request's credentials.
      *

@@ -8,6 +8,7 @@ namespace Modules\Identity\Models;
 use App\Traits\HasKsuid;
 use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -89,6 +90,18 @@ class User extends Authenticatable implements HasLocalePreference
     protected static function newFactory(): UserFactory
     {
         return UserFactory::new();
+    }
+
+    /**
+     * Every write path — registration, profile, admin create/edit — goes
+     * through the model, so normalising here keeps the stored address in one
+     * shape for the case-insensitive unique index.
+     */
+    protected function email(): Attribute
+    {
+        return Attribute::make(
+            set: fn (string $value): string => strtolower($value),
+        );
     }
 
     public function getAvatarAttribute(): ?string

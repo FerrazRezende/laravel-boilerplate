@@ -6,6 +6,7 @@ namespace Modules\Permissions\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 
 class UpdateUserRequest extends FormRequest
 {
@@ -25,5 +26,12 @@ class UpdateUserRequest extends FormRequest
             'active' => ['nullable', 'boolean'],
             'bio' => ['nullable', 'string', 'max:500'],
         ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('email')) {
+            $this->merge(['email' => Str::lower((string) $this->input('email'))]);
+        }
     }
 }

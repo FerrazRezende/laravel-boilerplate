@@ -6,6 +6,7 @@ namespace Modules\Permissions\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Modules\Identity\Models\User;
 
 class StoreUserRequest extends FormRequest
@@ -27,5 +28,12 @@ class StoreUserRequest extends FormRequest
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'role_id' => ['nullable', 'integer', 'exists:roles,id'],
         ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('email')) {
+            $this->merge(['email' => Str::lower((string) $this->input('email'))]);
+        }
     }
 }
