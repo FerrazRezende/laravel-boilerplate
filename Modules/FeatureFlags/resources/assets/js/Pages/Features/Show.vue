@@ -40,13 +40,14 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Pagination from '@/components/Pagination.vue';
 import { ArrowLeft, Play, Square, History, UserPlus, X, Users } from '@lucide/vue';
 import { ref, computed, watch, nextTick } from 'vue';
-import type { Feature } from '@/types/feature';
+import type { Feature, FeatureHistoryAction, RolloutStrategy } from '@/types/feature';
 import { useToast } from '@/composables/useToast';
 import { useServerError } from '@/composables/useServerError';
 
 interface HistoryItem {
     id: string;
-    action: string;
+    action: FeatureHistoryAction;
+    action_label: string;
     actor: string;
     actor_active: boolean;
     previous_state: Record<string, unknown> | null;
@@ -88,7 +89,7 @@ const showDeactivateDialog = ref(false);
 const activating = ref(false);
 
 // Form state for activation
-const strategy = ref<'all' | 'percentage' | 'users'>('all');
+const strategy = ref<Exclude<RolloutStrategy, 'inactive'>>('all');
 const percentage = ref(50);
 const selectedUserIds = ref<string[]>([]);
 const selectedUserId = ref<string>(''); // Temporary for Select v-model
@@ -195,7 +196,7 @@ const formatDate = (dateString: string) => {
     });
 };
 
-const getActionBadge = (action: string) => {
+const getActionBadge = (action: FeatureHistoryAction) => {
     switch (action) {
         case 'activated':
             return { variant: 'default', label: __('Activated'), class: 'bg-green-500/10 text-green-500' };
@@ -508,7 +509,7 @@ const accessDisplay = computed(() => {
                                         :variant="getActionBadge(item.action).variant"
                                         :class="getActionBadge(item.action).class"
                                     >
-                                        {{ getActionBadge(item.action).label }}
+                                        {{ item.action_label }}
                                     </Badge>
                                 </TableCell>
                                 <TableCell>

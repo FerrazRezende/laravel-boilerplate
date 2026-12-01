@@ -23,8 +23,18 @@ class ActivateFeatureRequest extends FormRequest
     {
         return [
             'strategy' => ['required', Rule::enum(RolloutStrategyEnum::class)->except([RolloutStrategyEnum::INACTIVE])],
-            'percentage' => ['nullable', 'integer', 'min:0', 'max:100', 'required_if:strategy,percentage'],
-            'user_ids' => ['nullable', 'array', 'required_if:strategy,users'],
+            'percentage' => [
+                'nullable',
+                'integer',
+                'min:0',
+                'max:100',
+                Rule::requiredIf($this->input('strategy') === RolloutStrategyEnum::PERCENTAGE->value),
+            ],
+            'user_ids' => [
+                'nullable',
+                'array',
+                Rule::requiredIf($this->input('strategy') === RolloutStrategyEnum::USERS->value),
+            ],
             'user_ids.*' => ['string', 'exists:users,id'],
         ];
     }

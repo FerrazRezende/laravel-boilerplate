@@ -8,6 +8,7 @@ use App\Traits\HasKsuid;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Modules\Identity\Enums\NotificationTypeEnum;
 
 class Notification extends Model
 {
@@ -32,6 +33,7 @@ class Notification extends Model
     protected function casts(): array
     {
         return [
+            'type' => NotificationTypeEnum::class,
             'data' => 'array',
             'read' => 'boolean',
             'read_at' => 'datetime',

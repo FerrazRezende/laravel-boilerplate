@@ -35,5 +35,9 @@
     "Log Out": "Cerrar sesión",
     "Accept invitation": "Aceptar invitación",
     "Your password has been set.": "Tu contraseña ha sido establecida.",
-    "You are signed in as :current. Sign out to accept the invitation for :email.": "Has iniciado sesión como :current. Cierra la sesión para aceptar la invitación de :email."
+    "You are signed in as :current. Sign out to accept the invitation for :email.": "Has iniciado sesión como :current. Cierra la sesión para aceptar la invitación de :email.",
+    "Database created": "Base de datos creada",
+    "Database failed": "Error en la base de datos",
+    "Schema changed": "Esquema modificado",
+    "Backup completed": "Copia de seguridad completada"
 }

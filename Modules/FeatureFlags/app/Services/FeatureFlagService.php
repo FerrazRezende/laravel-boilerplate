@@ -409,7 +409,8 @@ class FeatureFlagService
             ->get()
             ->map(fn (FeatureHistory $history) => [
                 'id' => $history->id,
-                'action' => $history->action,
+                'action' => $history->action->value,
+                'action_label' => $history->action->label(),
                 'actor' => $history->actor?->name ?? $history->actor?->email ?? __('Removed user'),
                 'actor_active' => $history->actor !== null && $history->actor->isActive(),
                 'previous_state' => $history->previous_state,
