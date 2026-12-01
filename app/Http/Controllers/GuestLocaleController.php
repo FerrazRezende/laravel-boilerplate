@@ -16,10 +16,10 @@ class GuestLocaleController extends Controller
     public function set(Request $request): RedirectResponse|JsonResponse
     {
         $locale = $request->input('locale');
+        $supported = config('app.supported_locales', ['en']);
 
-        // Validate locale
-        if (! in_array($locale, ['pt', 'en', 'es'])) {
-            $locale = 'pt';
+        if (! in_array($locale, $supported, true)) {
+            $locale = config('app.locale', 'en');
         }
 
         // Store in session

@@ -2,6 +2,7 @@
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import { Button } from '@/components/ui/button';
 import NotificationCenter from '@modules/Identity/resources/assets/js/components/NotificationCenter.vue';
+import LanguageSwitcher from '@/components/LanguageSwitcher.vue';
 import StatusPickerDropdown from '@modules/Presence/resources/assets/js/components/StatusPickerDropdown.vue';
 import {
     Sun,
@@ -223,6 +224,7 @@ const initials = (name: string): string => {
                 </div>
                 <div class="flex items-center gap-2">
                     <NotificationCenter />
+                    <LanguageSwitcher />
                     <Button variant="ghost" size="icon" @click="toggleDark">
                         <Sun v-if="isDark" class="h-5 w-5" />
                         <Moon v-else class="h-5 w-5" />

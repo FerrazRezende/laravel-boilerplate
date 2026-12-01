@@ -18,35 +18,35 @@ class SetLocaleMiddleware
      */
     public function handle(Request $request, Closure $next): Response
     {
+        $supported = config('app.supported_locales', ['en']);
         $locale = null;
 
-        // For authenticated users, use their preference from database
-        if ($request->user()?->locale) {
-            $locale = $request->user()->locale;
-        }
-        // For guests, check session first (set by locale.set route). Token
-        // authenticated requests have no session, so ask before reaching for it.
-        elseif ($request->hasSession() && $request->session()->has('locale')) {
+        // Session wins over users.locale on purpose: someone who picks a
+        // language on the login page must keep it after signing in, even if
+        // their account has an older preference stored.
+        if ($request->hasSession() && $request->session()->has('locale')) {
             $sessionLocale = $request->session()->get('locale');
-            if (in_array($sessionLocale, ['pt', 'en', 'es'], true)) {
+            if (in_array($sessionLocale, $supported, true)) {
                 $locale = $sessionLocale;
             }
         }
-        // Then check cookie
-        elseif ($request->hasCookie('locale')) {
+
+        if ($locale === null && $request->user()?->locale) {
+            $locale = $request->user()->locale;
+        }
+
+        if ($locale === null && $request->hasCookie('locale')) {
             $cookieLocale = $request->cookie('locale');
-            if (in_array($cookieLocale, ['pt', 'en', 'es'], true)) {
+            if (in_array($cookieLocale, $supported, true)) {
                 $locale = $cookieLocale;
             }
         }
 
-        // Fallback to app config
         if ($locale === null) {
-            $locale = config('app.locale', 'pt');
+            $locale = config('app.locale', 'en');
         }
 
-        // Validate locale is supported
-        if (! in_array($locale, ['pt', 'en', 'es'], true)) {
+        if (! in_array($locale, $supported, true)) {
             $locale = config('app.fallback_locale', 'en');
         }
 

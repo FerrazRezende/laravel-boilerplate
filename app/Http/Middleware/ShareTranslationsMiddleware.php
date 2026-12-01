@@ -24,6 +24,7 @@ class ShareTranslationsMiddleware
 
         Inertia::share('translations', $this->mergedTranslations($locale));
         Inertia::share('locale', $locale);
+        Inertia::share('locales', config('app.supported_locales', ['en']));
 
         return $next($request);
     }

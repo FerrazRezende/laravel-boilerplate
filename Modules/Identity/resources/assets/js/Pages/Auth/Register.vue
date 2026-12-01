@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Database, Sun, Moon } from '@lucide/vue';
 import { useDarkMode } from '@/composables/useDarkMode';
+import LanguageSwitcher from '@/components/LanguageSwitcher.vue';
 
 const form = useForm({
     name: '',
@@ -39,6 +40,7 @@ const { isDark, toggleDark } = useDarkMode();
                 </Link>
 
                 <div class="flex items-center gap-2">
+                    <LanguageSwitcher />
                     <Button variant="ghost" size="icon" @click="toggleDark">
                         <Sun v-if="isDark" class="h-5 w-5" />
                         <Moon v-else class="h-5 w-5" />

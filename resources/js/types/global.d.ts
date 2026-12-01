@@ -12,4 +12,9 @@ export interface PageProps {
     activeFeatures?: string[];
     translations?: Record<string, string>;
     locale?: string;
+    locales?: string[];
+    flash?: {
+        message?: string | null;
+        messageType?: string | null;
+    };
 }

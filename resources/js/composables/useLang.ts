@@ -1,4 +1,4 @@
-import { computed } from 'vue'
+import { computed, watchEffect } from 'vue'
 import { usePage, useHttp, router } from '@inertiajs/vue3'
 
 export interface LocaleOption {
@@ -7,20 +7,30 @@ export interface LocaleOption {
   flag: string
 }
 
+const localeCatalog: Record<string, Omit<LocaleOption, 'code'>> = {
+  pt: { label: 'Português', flag: '🇧🇷' },
+  en: { label: 'English', flag: '🇺🇸' },
+  es: { label: 'Español', flag: '🇪🇸' },
+}
+
 export function useLang() {
   const page = usePage()
 
-  const locale = computed(() => (page.props.locale as string) || 'pt')
+  const locale = computed(() => (page.props.locale as string) || 'en')
 
   const translations = computed(() => {
     return (page.props.translations || {}) as Record<string, string>
   })
 
-  const availableLocales: LocaleOption[] = [
-    { code: 'pt', label: 'Português', flag: '🇧🇷' },
-    { code: 'en', label: 'English', flag: '🇺🇸' },
-    { code: 'es', label: 'Español', flag: '🇪🇸' },
-  ]
+  const availableLocales = computed<LocaleOption[]>(() => {
+    const codes = (page.props.locales as string[] | undefined) ?? Object.keys(localeCatalog)
+
+    return codes.map((code) => ({
+      code,
+      label: localeCatalog[code]?.label ?? code,
+      flag: localeCatalog[code]?.flag ?? '',
+    }))
+  })
 
   const localeHttp = useHttp({ locale: '' })
 
@@ -37,8 +47,14 @@ export function useLang() {
   }
 
   const currentLocale = computed(() =>
-    availableLocales.find((l) => l.code === locale.value)
+    availableLocales.value.find((option) => option.code === locale.value)
   )
+
+  watchEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = locale.value
+    }
+  })
 
   return {
     locale,

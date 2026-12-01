@@ -18,6 +18,7 @@ class LocaleController extends Controller
     {
         $locale = $request->validated('locale');
         $request->user()->update(['locale' => $locale]);
+        $request->session()->put('locale', $locale);
 
         if ($request->expectsJson()) {
             return response()->json(['locale' => $locale]);

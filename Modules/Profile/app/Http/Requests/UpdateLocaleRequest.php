@@ -20,7 +20,7 @@ class UpdateLocaleRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'locale' => ['required', 'string', Rule::in(['pt', 'en', 'es'])],
+            'locale' => ['required', 'string', Rule::in(config('app.supported_locales', ['en']))],
         ];
     }
 }

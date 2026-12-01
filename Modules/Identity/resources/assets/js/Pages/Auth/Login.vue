@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Database, Sun, Moon } from '@lucide/vue';
 import { useDarkMode } from '@/composables/useDarkMode';
+import LanguageSwitcher from '@/components/LanguageSwitcher.vue';
 
 defineProps({
     canResetPassword: Boolean,
@@ -44,6 +45,7 @@ const { isDark, toggleDark } = useDarkMode();
                 </Link>
 
                 <div class="flex items-center gap-2">
+                    <LanguageSwitcher />
                     <Button variant="ghost" size="icon" @click="toggleDark">
                         <Sun v-if="isDark" class="h-5 w-5" />
                         <Moon v-else class="h-5 w-5" />
