@@ -77,10 +77,13 @@ Rules that are easy to get wrong:
   `features.view`; flipping a flag with `features.edit`. A new admin route
   needs a Policy call, and `AdminPanelTest` fails if one answers anything but
   404 to a user with no permissions.
-- `is_admin` bypasses RBAC, but **not** feature flags — except in
-  `Modules\FeatureFlags\Services\FeatureFlagService::resolve`,
-  which exempts admins from flags deliberately. Expect admins to keep access
-  to a feature you switched off.
+- `is_admin` bypasses RBAC and **nothing else**. A flag that is off is off for
+  admins too, and `feature:<name>` answers 404 to them like anyone. Do not
+  add an admin shortcut to `FeatureFlagService`. A visitor with no account is
+  resolved by `FeatureFlagService::resolveForGuest` (on only when the flag is
+  on for everyone), which is how `feature:ai` guards the public chat.
+- Pennant stores every resolved value in the `features` table. If you change
+  how a flag is decided, ship a migration that calls `Feature::purge()`.
 
 The frontend receives `activeFeatures` and `userPermissions` from
 `HandleInertiaRequests`. Gate nav links on both; gate buttons on a `can` array

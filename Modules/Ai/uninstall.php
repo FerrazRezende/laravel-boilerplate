@@ -66,7 +66,8 @@ replaceOrFail('app/Http/Middleware/HandleInertiaRequests.php', <<<'PHP'
 
             // Visitor-facing, so it cannot come from activeFeatures: those are
             // resolved per user and a guest has none. (Ai module)
-            'aiEnabled' => filled(config('ai.providers.'.config('ai.default').'.key')),
+            'aiEnabled' => filled(config('ai.providers.'.config('ai.default').'.key'))
+                && ($user ? in_array('ai', $activeFeatures, true) : app(FeatureFlagService::class)->resolveForGuest('ai')),
 PHP);
 
 step('tirando a config, as chaves do .env e a documentação');
