@@ -134,7 +134,7 @@ class JobProgressTest extends TestCase
         $first->progress(10);
         $second->progress(20);
 
-        $this->assertGreaterThanOrEqual(2, app(JobProgressStore::class)->countByQueue()['high'] ?? 0);
+        $this->assertSame(2, app(JobProgressStore::class)->countByQueue()['high'] ?? 0);
 
         $first->clearProgress();
         $second->clearProgress();

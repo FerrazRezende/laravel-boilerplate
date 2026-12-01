@@ -7,6 +7,7 @@ namespace Modules\Ai\Tests\Feature;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Ai\Ai;
 use Modules\Ai\Agents\Assistant;
+use Modules\FeatureFlags\Services\FeatureFlagService;
 use Modules\Identity\Models\User;
 use Tests\TestCase;
 
@@ -106,5 +107,24 @@ class ChatTest extends TestCase
 
         $this->assertSame(300, (new Assistant)->maxTokens());
         $this->assertSame(128, (new Assistant([], 128))->maxTokens());
+    }
+
+    public function test_the_signed_in_chat_is_throttled_per_minute(): void
+    {
+        $user = User::factory()->create();
+
+        foreach (range(1, 30) as $ignored) {
+            $this->actingAs($user)->post('/ai/chat', ['message' => 'hello'])->assertOk();
+        }
+
+        $this->actingAs($user)->post('/ai/chat', ['message' => 'hello'])->assertStatus(429);
+    }
+
+    public function test_the_signed_in_chat_answers_404_while_the_flag_is_off(): void
+    {
+        $user = User::factory()->create();
+        app(FeatureFlagService::class)->deactivate('ai', $user);
+
+        $this->actingAs($user)->post('/ai/chat', ['message' => 'hello'])->assertNotFound();
     }
 }
