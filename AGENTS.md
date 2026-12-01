@@ -15,7 +15,7 @@ make artisan args="…" # any artisan command
 make test             # phpunit
 make pint             # formatter — run it ONLY on files you changed
 make npm-build
-make octane-reload    # PHP changes need this; see below
+make octane-reload    # PHP changes need this (Octane and Reverb); see below
 ```
 
 **The app runs on Octane (Swoole), not PHP-FPM.** Nginx proxies to it on port
@@ -26,11 +26,13 @@ make octane-reload    # PHP changes need this; see below
   `bootstrap/`. Blade and frontend assets are unaffected. A newly
   `composer require`-d package needs more than a reload — see Gotchas.
 - **The application instance outlives the request.** Anything you leave on it
-  leaks into the next user's request in that worker: static properties,
-  singletons holding request data, and globals like `App::setLocale()`. Set such
-  state per request or not at all. `Modules/FeatureFlags/routes/api.php`
-  applies `SetLocaleMiddleware` for exactly this reason — a group that never
-  sets a locale inherits whatever the worker last used.
+  leaks into the next user's request in that worker: static properties and
+  singletons holding request data (a cached "current user", a memoised
+  per-request value). Octane resets the framework's own state between
+  requests, including the translator's locale, so `App::setLocale()` does not
+  leak; `SetLocaleMiddleware` exists to apply the user's language, not to
+  clean up after a previous request. Set your own per-request state per
+  request or not at all.
 
 Pint has never been run over the whole tree. `./vendor/bin/pint app/` reformats
 ~24 untouched files and buries your diff. Always pass explicit paths.
@@ -213,7 +215,10 @@ place every module-owner has to coordinate on.
 `App\Traits\HasKsuid`. No other module-to-module dependency is allowed on the
 PHP side — if your feature needs another module's model or service, that's a
 sign either the boundary is wrong or the shared thing belongs in
-`Identity`/core instead. On the Vue side this is looser: core components
+`Identity`/core instead. **The known exception is `Presence`:** `Permissions`
+and `Profile` read its `UserStatusService` for the status shown on user
+screens. That is why Presence is expensive to remove, and a new module should
+not copy the pattern. On the Vue side this is looser: core components
 (`AuthenticatedLayout.vue`) import module components via the `@modules`
 Vite alias, and one module's admin UI may read another module's exported
 composables/state for genuinely cross-cutting display concerns (Permissions'
@@ -290,7 +295,8 @@ removal to a handful of needles — `Presence` is expensive to remove precisely
 because `Permissions` and `Profile` reach into it.
 
 **Docs that stay here.** `MODULES.md`, `AI.md` and `QUEUES.md` explain the
-boilerplate on its GitHub page and are stripped from generated projects by
+boilerplate on its GitHub page and are stripped from generated projects (so in a
+generated project they, and `JobsScreenTest`, will not exist) by
 `scripts/strip-repo-docs.php`, which the installer runs every time. `AGENTS.md`
 and `README.md` ship. Add a doc of that kind and it goes in that script's list,
 along with whatever link the README carries to it — `StripRepoDocsTest` runs
@@ -337,16 +343,18 @@ nwidart, then run the flattened project's own suite and Pint.
   signature. Octane made this worse to debug: a stale worker kept signing
   URLs with the old `RUSTFS_PUBLIC_URL` well after the `.env` file and even
   `php artisan octane:reload` had already picked up the new one, so the fix
-  needed a full `docker compose restart app`, not just a reload.
-- nginx resolves the `app` upstream once at container start and caches that IP
-  for its lifetime. Recreating `app` alone (e.g. `docker compose up -d --build
-  app`) leaves nginx pointed at a dead IP — 502 on every request even though
-  `app` itself is healthy. Recreate `nginx` too (`docker compose up -d
-  --force-recreate nginx`) whenever `app` gets a new container.
+  needed a full `docker compose restart app`, not just a reload (see the
+  `.env` note below).
+- nginx resolves `app` per request through Docker's DNS (`resolver 127.0.0.11`),
+  so recreating the `app` container does not need an nginx restart. A 502 right
+  after a recreate is just Octane still booting; the healthcheck covers it.
+- Tables created by packages (`permissions`, `roles`, Pennant's `features`,
+  `jobs`, `failed_jobs`, `cache`) use the package's own `id()` keys. The KSUID
+  rule is for tables this app owns.
 - `composer require`-ing a new package while Octane is already running is not
-  picked up by `make octane-reload` — the worker's OPcache had the old
-  `vendor/composer/autoload_*.php` compiled in memory with timestamp
-  validation off, so it kept throwing "Class not found" for the new package
-  even after `composer dump-autoload` regenerated those files correctly on
-  disk. Needs a full `docker compose restart app`, same fix and same root
-  cause as the `RUSTFS_PUBLIC_URL` gotcha above.
+  picked up by `make octane-reload`. The Composer autoloader is loaded once, in
+  the Swoole master process, and a reload only recreates the workers, so they
+  kept throwing "Class not found" even after `composer dump-autoload`
+  regenerated the files on disk. Needs a full `docker compose restart app`.
+  Changing a value in `.env` is the same story: restart `app`, `horizon` and
+  `reverb` (`docker compose restart app horizon reverb`), not just reload.
