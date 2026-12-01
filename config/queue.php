@@ -68,7 +68,11 @@ return [
             'driver' => 'redis',
             'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
             'queue' => env('REDIS_QUEUE', 'medium'),
-            'retry_after' => (int) env('REDIS_QUEUE_RETRY_AFTER', 90),
+            // Must stay above the longest worker timeout (the `low` queue runs
+            // jobs for up to 600s), or a job still running is handed to another
+            // worker and executes twice. The floor keeps a stale env value from
+            // reintroducing that race.
+            'retry_after' => max(900, (int) env('REDIS_QUEUE_RETRY_AFTER', 900)),
             'block_for' => null,
             'after_commit' => false,
         ],
