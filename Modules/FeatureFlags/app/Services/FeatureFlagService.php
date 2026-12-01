@@ -411,6 +411,7 @@ class FeatureFlagService
                 'id' => $history->id,
                 'action' => $history->action,
                 'actor' => $history->actor?->name ?? $history->actor?->email ?? __('Removed user'),
+                'actor_active' => $history->actor !== null && $history->actor->isActive(),
                 'previous_state' => $history->previous_state,
                 'new_state' => $history->new_state,
                 'created_at' => $history->created_at->toISOString(),

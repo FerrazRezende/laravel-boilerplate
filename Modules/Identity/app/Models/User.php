@@ -10,6 +10,7 @@ use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
@@ -20,7 +21,7 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable implements HasLocalePreference
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasKsuid, Notifiable;
+    use HasFactory, HasKsuid, Notifiable, SoftDeletes;
 
     use HasRoles {
         hasPermissionTo as protected grantedPermissionTo;
@@ -132,7 +133,7 @@ class User extends Authenticatable implements HasLocalePreference
      */
     public function isActive(): bool
     {
-        return $this->active === true;
+        return $this->active === true && ! $this->trashed();
     }
 
     /**

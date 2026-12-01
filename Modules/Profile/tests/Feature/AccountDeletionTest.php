@@ -34,7 +34,7 @@ class AccountDeletionTest extends TestCase
             ->delete('/profile', ['password' => 'password'])
             ->assertSessionHasNoErrors();
 
-        $this->assertNull($admin->fresh());
+        $this->assertSoftDeleted('users', ['id' => $admin->id]);
     }
 
     public function test_deleting_an_account_removes_its_avatar_from_storage(): void

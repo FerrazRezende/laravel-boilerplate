@@ -47,6 +47,7 @@ interface HistoryItem {
     id: string;
     action: string;
     actor: string;
+    actor_active: boolean;
     previous_state: Record<string, unknown> | null;
     new_state: Record<string, unknown> | null;
     created_at: string;
@@ -508,7 +509,12 @@ const accessDisplay = computed(() => {
                                         {{ getActionBadge(item.action).label }}
                                     </Badge>
                                 </TableCell>
-                                <TableCell>{{ item.actor }}</TableCell>
+                                <TableCell>
+                                    <span>{{ item.actor }}</span>
+                                    <Badge v-if="!item.actor_active" variant="outline" class="ml-2 text-xs">
+                                        {{ __('Inactive') }}
+                                    </Badge>
+                                </TableCell>
                                 <TableCell class="text-muted-foreground text-sm">
                                     <template v-if="item.new_state">
                                         <span v-if="item.new_state.strategy">

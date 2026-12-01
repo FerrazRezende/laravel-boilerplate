@@ -6,6 +6,7 @@ namespace Modules\FeatureFlags\Providers;
 
 use Illuminate\Support\Facades\Schema;
 use Laravel\Pennant\Feature;
+use Modules\FeatureFlags\Listeners\ForgetDeletedUserFeatures;
 use Modules\FeatureFlags\Models\FeatureSetting;
 use Modules\FeatureFlags\Services\FeatureFlagService;
 use Modules\Identity\Models\User;
@@ -51,6 +52,8 @@ class FeatureFlagsServiceProvider extends ModuleServiceProvider
         }
 
         $this->purgeCachedDefaults($definitions);
+
+        User::deleted(fn (User $user) => $this->app->make(ForgetDeletedUserFeatures::class)->handle($user));
     }
 
     /**
