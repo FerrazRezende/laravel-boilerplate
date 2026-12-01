@@ -11,8 +11,10 @@
  * `module.json` that undoes its own wiring into shared files — so adding a new
  * optional feature later means writing that file, with nothing central to edit.
  *
- * The helpers below assert before they cut: if a needle has moved, this dies
- * loudly instead of leaving a half-removed project behind.
+ * Two phases: uninstall.php only queues edits and deletions (every needle is
+ * checked against the file as it will be, in memory), and nothing touches the
+ * disk until all of them held. A needle that moved leaves the project exactly
+ * as it was, so the script can simply be run again after fixing it.
  */
 
 declare(strict_types=1);
@@ -31,22 +33,38 @@ function step(string $message): void
     echo "  → {$message}\n";
 }
 
+/** @var array<string, string> file => contents once every queued edit is applied */
+$pendingEdits = [];
+
+/** @var list<string> */
+$pendingRemovals = [];
+
 function replaceOrFail(string $file, string $search, string $replace = ''): void
 {
-    if (! is_file($file)) {
+    global $pendingEdits;
+
+    if (! isset($pendingEdits[$file]) && ! is_file($file)) {
         fail("esperava editar {$file}, mas o arquivo não existe");
     }
 
-    $contents = file_get_contents($file);
+    $contents = $pendingEdits[$file] ?? file_get_contents($file);
 
     if (! str_contains($contents, $search)) {
-        fail("não achei em {$file} o trecho esperado:\n---\n{$search}\n---");
+        fail("não achei em {$file} o trecho esperado:\n---\n{$search}\n---\nNada foi alterado.");
     }
 
-    file_put_contents($file, str_replace($search, $replace, $contents));
+    $pendingEdits[$file] = str_replace($search, $replace, $contents);
 }
 
+/** Queues a deletion; uninstall.php uses this name, and it runs after the edits are written. */
 function rmrf(string $path): void
+{
+    global $pendingRemovals;
+
+    $pendingRemovals[] = $path;
+}
+
+function removeNow(string $path): void
 {
     if (is_link($path) || is_file($path)) {
         unlink($path);
@@ -59,7 +77,7 @@ function rmrf(string $path): void
     }
 
     foreach (array_diff(scandir($path), ['.', '..']) as $entry) {
-        rmrf($path.'/'.$entry);
+        removeNow($path.'/'.$entry);
     }
 
     rmdir($path);
@@ -81,8 +99,16 @@ echo "\nRemovendo {$name}\n\n";
 
 require $uninstall;
 
+foreach ($pendingEdits as $file => $contents) {
+    file_put_contents($file, $contents);
+}
+
+foreach ($pendingRemovals as $path) {
+    removeNow($path);
+}
+
 step('apagando o módulo');
-rmrf("Modules/{$name}");
+removeNow("Modules/{$name}");
 
 if (is_file('modules_statuses.json')) {
     $statuses = json_decode(file_get_contents('modules_statuses.json'), true, flags: JSON_THROW_ON_ERROR);

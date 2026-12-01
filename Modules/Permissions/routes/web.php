@@ -14,11 +14,11 @@ use Modules\Permissions\Http\Controllers\UserController;
 |--------------------------------------------------------------------------
 |
 | Routes for the system administration panel (/system/*).
-| Each action is authorised by a Policy (see Modules/Permissions/app/Policies):
+| Each action is authorised by a Policy (the Policies of this module and of Identity):
 | admins pass, everyone else needs the matching permission, and a denial is a
 | 404. Impersonation stays behind the `admin` middleware.
 | Permissions, Roles, Users, Impersonate. Features live in the FeatureFlags
-| module's own routes/web.php (see Modules/FeatureFlags/routes/web.php).
+| module's own routes file.
 |
 */
 

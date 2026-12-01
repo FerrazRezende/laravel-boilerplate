@@ -5,8 +5,8 @@
  * Run by scripts/remove-feature.php, which supplies replaceOrFail()/step()/rmrf()
  * and deletes the module directory afterwards.
  *
- * The laravel/ai package itself is dropped by the installer, not here — this
- * script only edits files.
+ * The laravel/ai package itself is dropped by the installer, which reads it from
+ * `optional.composer` in module.json — this script only edits files.
  */
 
 declare(strict_types=1);
@@ -70,17 +70,14 @@ replaceOrFail('app/Http/Middleware/HandleInertiaRequests.php', <<<'PHP'
                 && ($user ? in_array('ai', $activeFeatures, true) : app(FeatureFlagService::class)->resolveForGuest('ai')),
 PHP);
 
-step('tirando a config, as chaves do .env e a documentação');
+step('tirando a config, as chaves do .env.example e a documentação');
 
 rmrf('config/ai.php');
 rmrf('AI.md');
 
-foreach (['.env.example', '.env'] as $envFile) {
-    if (! is_file($envFile)) {
-        continue;
-    }
-
-    replaceOrFail($envFile, <<<'ENV'
+// Only the template. A developer's own .env is theirs: stale AI keys in it are
+// harmless, while editing it would fail on any local change.
+replaceOrFail('.env.example', <<<'ENV'
 
 # =============================================================================
 # AI PROVIDER (Laravel AI SDK)
@@ -94,4 +91,3 @@ OPENAI_API_KEY=
 GEMINI_API_KEY=
 
 ENV);
-}

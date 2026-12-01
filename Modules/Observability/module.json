@@ -7,5 +7,9 @@
     "providers": [
         "Modules\\Observability\\Providers\\ObservabilityServiceProvider"
     ],
-    "files": []
+    "files": [],
+    "optional": {
+        "composer": [],
+        "npm": []
+    }
 }
