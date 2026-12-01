@@ -3,6 +3,7 @@ import { Head, Link, usePage } from '@inertiajs/vue3';
 import { Button } from '@/components/ui/button';
 import NotificationCenter from '@modules/Identity/resources/assets/js/components/NotificationCenter.vue';
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import StatusPickerDropdown from '@modules/Presence/resources/assets/js/components/StatusPickerDropdown.vue';
 import {
     Sun,
@@ -11,6 +12,7 @@ import {
     PanelLeftClose,
     PanelLeft,
     Layers,
+    Menu,
 } from '@lucide/vue';
 import ImpersonateBanner from '@modules/Permissions/resources/assets/js/components/ImpersonateBanner.vue';
 import ChatBubble from '@modules/Ai/resources/assets/js/components/ChatBubble.vue';
@@ -72,6 +74,7 @@ const impersonating = computed(() => page.props.impersonating as {
 const { isDark, toggleDark } = useDarkMode();
 const { hasPermission } = usePermissions();
 const collapsed = ref(false);
+const mobileOpen = ref(false);
 const toast = useToast();
 
 let lastFlashMessage: string | null = null;
@@ -141,7 +144,7 @@ const initials = (name: string): string => {
         <!-- Sidebar -->
         <aside
             :class="[
-                'fixed left-0 top-0 z-40 h-screen border-r border-border bg-card transition-all duration-300 flex flex-col',
+                'fixed left-0 top-0 z-40 hidden h-screen border-r border-border bg-card transition-all duration-300 lg:flex lg:flex-col',
                 collapsed ? 'w-16' : 'w-64',
             ]"
         >
@@ -220,18 +223,53 @@ const initials = (name: string): string => {
         <!-- Main Content -->
         <ChatBubble v-if="activeFeatures?.includes('ai')" />
 
-        <main id="main-content" tabindex="-1" :class="['flex-1 transition-all duration-300 flex flex-col', collapsed ? 'ml-16' : 'ml-64']">
+        <main id="main-content" tabindex="-1" :class="['flex-1 transition-all duration-300 flex flex-col', collapsed ? 'lg:ml-16' : 'lg:ml-64']">
             <!-- Impersonate Banner -->
             <ImpersonateBanner
                 v-if="impersonating?.is_impersonating"
                 :user-name="auth.user.name"
             />
             <!-- Header -->
-            <header class="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-background/80 backdrop-blur-sm px-6">
-                <div>
+            <header class="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-background/80 backdrop-blur-sm px-4 sm:px-6">
+                <Sheet v-model:open="mobileOpen">
+                    <SheetTrigger as-child>
+                        <Button variant="ghost" size="icon" class="lg:hidden" :aria-label="__('Menu')">
+                            <Menu class="h-5 w-5" />
+                        </Button>
+                    </SheetTrigger>
+                    <SheetContent side="left" class="w-72 p-0">
+                        <SheetHeader class="border-b border-border px-4 py-4 text-left">
+                            <SheetTitle>{{ __('Menu') }}</SheetTitle>
+                        </SheetHeader>
+                        <nav class="flex-1 space-y-1 overflow-y-auto p-2">
+                            <template v-for="item in visibleNav" :key="item.route">
+                                <p
+                                    v-if="item.section"
+                                    class="px-3 mb-2 mt-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+                                >
+                                    {{ __(item.section) }}
+                                </p>
+                                <Link
+                                    :href="route(item.route)"
+                                    class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors"
+                                    :class="
+                                        isCurrent(item)
+                                            ? 'bg-primary text-primary-foreground'
+                                            : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                                    "
+                                    @click="mobileOpen = false"
+                                >
+                                    <component :is="item.icon" class="h-5 w-5 shrink-0" />
+                                    <span>{{ __(item.label) }}</span>
+                                </Link>
+                            </template>
+                        </nav>
+                    </SheetContent>
+                </Sheet>
+                <div class="min-w-0 flex-1">
                     <slot name="header" />
                 </div>
-                <div class="flex items-center gap-2">
+                <div class="flex shrink-0 items-center gap-1 sm:gap-2">
                     <NotificationCenter />
                     <LanguageSwitcher />
                     <Button variant="ghost" size="icon" :aria-label="__('Toggle theme')" @click="toggleDark">

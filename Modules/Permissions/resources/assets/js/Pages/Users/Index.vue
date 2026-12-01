@@ -331,12 +331,12 @@ const getUserStatus = (userId: string): UserStatus => {
                                 size="sm"
                             />
                         </TableCell>
-                        <TableCell class="font-medium">
+                        <TableCell class="max-w-[180px] truncate font-medium">
                             <Link :href="route('system.users.show', user.id)" class="hover:underline">
                                 {{ user.name }}
                             </Link>
                         </TableCell>
-                        <TableCell class="text-muted-foreground">
+                        <TableCell class="max-w-[220px] truncate text-muted-foreground">
                             {{ user.email }}
                         </TableCell>
                         <TableCell>

@@ -27,7 +27,7 @@ defineProps<{
         </template>
 
         <div class="space-y-6">
-            <h2 class="text-3xl font-bold text-foreground">
+            <h2 class="break-words text-3xl font-bold text-foreground">
                 {{ __('Welcome, :name!', { name: auth.user.name }) }}
             </h2>
         </div>

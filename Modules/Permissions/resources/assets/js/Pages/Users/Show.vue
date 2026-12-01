@@ -411,10 +411,10 @@ const userInitials = computed(() => {
                         </AvatarFallback>
                     </Avatar>
                     <div>
-                        <h2 class="text-2xl font-semibold text-foreground">
+                        <h2 class="break-words text-2xl font-semibold text-foreground">
                             {{ user.name }}
                         </h2>
-                        <p class="text-sm text-muted-foreground mt-1">
+                        <p class="break-all text-sm text-muted-foreground mt-1">
                             {{ user.email }}
                         </p>
                     </div>
