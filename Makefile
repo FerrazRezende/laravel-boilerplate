@@ -74,6 +74,10 @@ ps: ## List running containers
 test: ## Run PHPUnit tests
 	docker compose exec app php artisan test
 
+test-services: ## Run the suite against real Postgres and Redis (separate database and Redis DBs)
+	docker compose exec postgres sh -c 'psql -U "$$POSTGRES_USER" -d postgres -tc "SELECT 1 FROM pg_database WHERE datname = '"'"'boilerplate_testing'"'"'" | grep -q 1 || createdb -U "$$POSTGRES_USER" boilerplate_testing'
+	docker compose exec app php artisan test --configuration=phpunit.services.xml
+
 pint: ## Run Pint on the files you changed (usage: make pint args="app/Foo.php Modules/X")
 	@test -n "$(args)" || { echo 'Pass the paths you changed: make pint args="app/Foo.php"'; exit 1; }
 	docker compose exec app ./vendor/bin/pint $(args)

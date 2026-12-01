@@ -28,16 +28,10 @@
     "This invitation link expires in :count minutes.": "This invitation link expires in :count minutes.",
     "If you were not expecting this invitation, you can safely ignore this email.": "If you were not expecting this invitation, you can safely ignore this email.",
     "If you are having trouble clicking the button, copy and paste the URL below into your browser:": "If you are having trouble clicking the button, copy and paste the URL below into your browser:",
-    "Email Verification": "Email Verification",
     "Thanks for signing up! Before getting started, could you verify your email address by clicking on the link we just emailed to you? If you didn't receive the email, we will gladly send you another.": "Thanks for signing up! Before getting started, could you verify your email address by clicking on the link we just emailed to you? If you didn't receive the email, we will gladly send you another.",
-    "A new verification link has been sent to the email address you provided during registration.": "A new verification link has been sent to the email address you provided during registration.",
-    "Resend Verification Email": "Resend Verification Email",
     "Log Out": "Log Out",
     "Accept invitation": "Accept invitation",
     "Your password has been set.": "Your password has been set.",
     "You are signed in as :current. Sign out to accept the invitation for :email.": "You are signed in as :current. Sign out to accept the invitation for :email.",
-    "Database created": "Database created",
-    "Database failed": "Database failed",
-    "Schema changed": "Schema changed",
-    "Backup completed": "Backup completed"
+    "Info": "Info"
 }

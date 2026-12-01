@@ -188,8 +188,10 @@ services:
     volumes:
       - .:/var/www/html
     command: npm run dev -- --host
+    environment:
+      VITE_HOST_PORT: ${VITE_HOST_PORT:-5173}
     ports:
-      - "127.0.0.1:5173:5173"
+      - "127.0.0.1:${VITE_HOST_PORT:-5173}:5173"
     networks:
       - boilerplate_network
     restart: unless-stopped

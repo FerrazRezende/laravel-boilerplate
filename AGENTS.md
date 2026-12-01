@@ -271,7 +271,7 @@ was trimmed. Nothing to clean up now; you get `app/`, `routes/`, `database/`,
 `config/`, `composer.json`, `module.json` and nothing else. Mirror
 `FeatureFlags` as the reference layout for everything else. Vue pages go under
 `resources/assets/js/Pages/` — they're picked up automatically by the glob in
-`resources/js/app.js` (and `ssr.js`), no Vite config change needed. If your
+`resources/js/app.js`, no Vite config change needed. If your
 module needs global middleware (a new `feature:`-style route guard, for
 example), the **class** lives in your module but its **registration** in
 `bootstrap/app.php`'s middleware stack/alias map is a core, append-only edit
@@ -307,7 +307,7 @@ project into a stock `app/`-based Laravel app; it's what `boilerplate new
 --mvc` runs. The bulk of it is convention-driven, so a new module is picked up
 without touching the script — but the few edits that can't be derived (the
 Pennant wiring in `FeatureFlagsServiceProvider`, the Presence event binding,
-`ShareTranslationsMiddleware`, the Vite resolver in `app.js`/`ssr.js`) assert
+`ShareTranslationsMiddleware`, the Vite resolver in `app.js`) assert
 their target text before rewriting it, and abort if it moved. `ToMvcTest`
 runs the real script against a copy of the tree on every `php artisan test`,
 so if your change breaks the flat flavour you'll see it here, not in someone's
