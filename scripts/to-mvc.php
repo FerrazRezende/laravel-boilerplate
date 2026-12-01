@@ -541,16 +541,21 @@ $docPaths = [
     '#(?<![A-Za-z0-9_])Modules/[A-Za-z0-9_]+/resources/assets/js/#' => 'resources/js/',
     // `<Name>` included: docs write the path as a placeholder as often as not.
     '#(?<![A-Za-z0-9_])Modules/(?:[A-Za-z0-9_]+|<Name>)/(app|config|database|lang|routes|tests)/#' => '$1/',
+    // Wildcard globs ("Modules/*/lang") in the coverage test keep working once
+    // every module's lang/ is merged into the root one. The resources rule
+    // stops at /assets so the app.js module glob is left for its own step.
+    '#(?<![A-Za-z0-9_])Modules/\*/(app|config|database|lang|routes|tests)\b#' => '$1',
+    '#(?<![A-Za-z0-9_])Modules/\*/(resources)(?!/assets)#' => '$1',
 ];
 
 $rewritten = 0;
 foreach ([...$sources, ...$docs] as $file) {
     $original = file_get_contents($file);
 
-    // Docs spell the paths out; code refers to them as namespaces and imports.
-    $updated = in_array($file, $docs, true)
-        ? preg_replace(array_keys($docPaths), array_values($docPaths), $original)
-        : preg_replace('#@modules/[A-Za-z0-9_]+/resources/assets/js/#', '@/', $original);
+    // Docs and moved tests spell the same paths out; the `@modules/` JS alias
+    // flattens to `@/`.
+    $updated = preg_replace(array_keys($docPaths), array_values($docPaths), $original);
+    $updated = preg_replace('#@modules/[A-Za-z0-9_]+/resources/assets/js/#', '@/', $updated);
 
     $updated = preg_replace(array_keys($patterns), array_values($patterns), $updated);
 
