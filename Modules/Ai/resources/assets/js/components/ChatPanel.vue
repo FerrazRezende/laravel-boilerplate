@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue';
-import { Send } from '@lucide/vue';
+import { Send, Square } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
 import { __ } from '@/composables/useLang';
 import { useChat } from '../composables/useChat';
@@ -15,7 +15,7 @@ const props = withDefaults(
     { heightClass: 'h-72' },
 );
 
-const { messages, pending, error, send } = useChat(props.endpoint);
+const { messages, pending, error, send, cancel } = useChat(props.endpoint);
 const draft = ref('');
 const scroller = ref<HTMLElement | null>(null);
 
@@ -78,7 +78,10 @@ async function submit() {
                 :disabled="pending"
                 class="h-10 flex-1 rounded-md border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-60"
             />
-            <Button type="submit" size="icon" :disabled="pending || draft.trim() === ''">
+            <Button v-if="pending" type="button" size="icon" variant="outline" :aria-label="__('Stop')" @click="cancel">
+                <Square class="h-4 w-4" />
+            </Button>
+            <Button v-else type="submit" size="icon" :disabled="draft.trim() === ''">
                 <Send class="h-4 w-4" />
             </Button>
         </form>

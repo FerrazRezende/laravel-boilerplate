@@ -9,5 +9,7 @@
     "The assistant did not reply. Check the provider key and the logs.": "The assistant did not reply. Check the provider key and the logs.",
     "The assistant has answered all it can for today. Please try again tomorrow.": "The assistant has answered all it can for today. Please try again tomorrow.",
     "The conversation must end with a message from the user.": "The conversation must end with a message from the user.",
-    "The message is too long.": "The message is too long."
+    "The message is too long.": "The message is too long.",
+    "Your session expired. Reload the page and try again.": "Your session expired. Reload the page and try again.",
+    "Stop": "Stop"
 }

@@ -10,8 +10,9 @@ const open = ref(false);
 
 <template>
     <div class="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-3">
+        <!-- v-show, not v-if: closing the panel must not throw the conversation away. -->
         <div
-            v-if="open"
+            v-show="open"
             class="w-[min(22rem,calc(100vw-3rem))] rounded-xl border border-border bg-popover p-4 shadow-xl"
         >
             <div class="mb-3 flex items-center justify-between">
