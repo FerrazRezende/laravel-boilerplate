@@ -118,6 +118,29 @@ the controller sends, so the UI never disagrees with the Policy.
 - Return **404, not 403**, for records the user may not know exist. A 403
   confirms existence.
 
+## API tokens (`/api/v1`)
+
+The mobile and desktop clients sign in with a Sanctum personal access token,
+never a session cookie: a packaged app's webview origin (`tauri://localhost`)
+cannot carry one. Design record: `docs/adr/0001-mobile-bff-por-modulo.md`.
+
+- `POST /api/v1/auth/login` and `register` return `{token, token_type, expires_at}`;
+  `register` answers 404, before validating, while `AUTH_REGISTRATION` is off. `logout`
+  revokes only the token it was called with. `device_name` is required and
+  names the token.
+- Login shares `LoginRequest`'s throttle with the web (5 attempts per email and
+  IP) and answers a deactivated account exactly like a wrong password.
+  Deactivating or deleting a user, and any change of their password, deletes
+  their tokens. `register` is throttled to 10 per minute per IP, and every
+  `api/*` error renders as JSON whatever `Accept` header the client sent.
+- Tokens expire after `SANCTUM_EXPIRATION` minutes (30 days), with no refresh.
+- CORS covers `/api/v1/*` only and never allows credentials. List the origin of
+  whatever shell you build with in `CORS_ALLOWED_ORIGINS`.
+- Protect an API route with `auth:sanctum` and `active`, authorise it with the
+  same Policies and `feature:` middleware as the web, and answer a denial with
+  404. `personal_access_tokens.tokenable_id` is a `char(27)` KSUID like `users.id`;
+  the token's own id keeps Sanctum's `id()`.
+
 ## Seeders
 
 **A seeder never runs in production.** `DatabaseSeeder` refuses to when

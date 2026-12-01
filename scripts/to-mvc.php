@@ -424,13 +424,25 @@ if (is_file('Modules/FeatureFlags/routes/api.php')) {
 PHP, <<<'PHP'
         health: '/up',
         then: function (): void {
-            // Not wired through withRouting(api:) on purpose: this file writes
-            // its own api/v1 prefix and picks its own middleware, so the
+            // Not wired through withRouting(api:) on purpose: these files write
+            // their own api/v1 prefix and pick their own middleware, so the
             // framework's api group would double the prefix and the stack.
             require base_path('routes/api.php');
         },
     )
 PHP);
+}
+
+// Identity's token API (login, register, logout) is a second file with its own
+// wrapper, loaded the same way. Without it (a project generated without the
+// mobile option) there is nothing to carry over.
+if (is_file('Modules/Identity/routes/api.php') && str_contains((string) file_get_contents('Modules/Identity/routes/api.php'), 'Route::')) {
+    rename('Modules/Identity/routes/api.php', 'routes/api-auth.php');
+
+    replaceOrFail('bootstrap/app.php', "            require base_path('routes/api.php');
+", "            require base_path('routes/api.php');
+            require base_path('routes/api-auth.php');
+");
 }
 
 // ---------------------------------------------------------------- bulk moves

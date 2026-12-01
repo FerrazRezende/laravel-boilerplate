@@ -25,5 +25,8 @@ class RouteServiceProvider extends ServiceProvider
     public function map(): void
     {
         Route::middleware('web')->group(module_path($this->name, '/routes/web.php'));
+
+        // Declares its own middleware and prefix, like FeatureFlags' API routes.
+        $this->loadRoutesFrom(module_path($this->name, '/routes/api.php'));
     }
 }

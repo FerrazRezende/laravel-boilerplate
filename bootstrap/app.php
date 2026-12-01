@@ -49,5 +49,9 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // A client that forgets `Accept: application/json` would otherwise get a
+        // redirect to the login page instead of a 401, or an HTML 404.
+        $exceptions->shouldRenderJsonWhen(
+            fn ($request, Throwable $exception) => $request->is('api/*') || $request->expectsJson(),
+        );
     })->create();

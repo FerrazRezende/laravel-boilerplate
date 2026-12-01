@@ -15,4 +15,5 @@ Schedule::command('model:prune', ['--model' => [UserActivity::class]])->daily();
 
 Schedule::command('queue:prune-failed', ['--hours' => 168])->daily();
 Schedule::command('auth:clear-resets')->daily();
+Schedule::command('sanctum:prune-expired', ['--hours' => 24])->daily();
 Schedule::command('horizon:snapshot')->everyFiveMinutes();

@@ -15,13 +15,14 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Laravel\Sanctum\HasApiTokens;
 use Modules\Identity\Database\Factories\UserFactory;
 use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable implements HasLocalePreference
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasKsuid, Notifiable, SoftDeletes;
+    use HasApiTokens, HasFactory, HasKsuid, Notifiable, SoftDeletes;
 
     use HasRoles {
         hasPermissionTo as protected grantedPermissionTo;
@@ -82,6 +83,19 @@ class User extends Authenticatable implements HasLocalePreference
             'denied_permissions' => 'array',
             'locale' => 'string',
         ];
+    }
+
+    /**
+     * A new password ends every other session of the account: whoever held a
+     * token (a lost phone, say) must not keep access after a reset or change.
+     */
+    protected static function booted(): void
+    {
+        static::updated(function (self $user): void {
+            if ($user->wasChanged('password')) {
+                $user->tokens()->delete();
+            }
+        });
     }
 
     /**
@@ -160,14 +174,18 @@ class User extends Authenticatable implements HasLocalePreference
      */
     public function deactivateUnlessLastAdmin(array $attributes = []): bool
     {
-        return $this->withActiveAdminLock(
-            fn () => $this->update([...$attributes, 'active' => false]),
-        );
+        return $this->withActiveAdminLock(function () use ($attributes): void {
+            $this->update([...$attributes, 'active' => false]);
+            $this->tokens()->delete();
+        });
     }
 
     public function deleteUnlessLastAdmin(): bool
     {
-        return $this->withActiveAdminLock(fn () => $this->delete());
+        return $this->withActiveAdminLock(function (): void {
+            $this->tokens()->delete();
+            $this->delete();
+        });
     }
 
     public function scopeActiveAdmins(Builder $query): void
