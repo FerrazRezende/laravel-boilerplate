@@ -49,7 +49,7 @@ export function useChat(endpoint: string) {
       return;
     }
 
-    const history = messages.value.slice(-HISTORY_LIMIT);
+    const history = completedTurns(messages.value);
 
     error.value = null;
     messages.value.push({ role: 'user', content });
@@ -61,15 +61,18 @@ export function useChat(endpoint: string) {
     messages.value.push({ role: 'assistant', content: '' });
     const reply = messages.value[messages.value.length - 1];
 
-    controller = new AbortController();
+    const ownController = new AbortController();
+    controller = ownController;
 
     try {
       const response = await fetch(endpoint, {
         method: 'POST',
-        signal: controller.signal,
+        signal: ownController.signal,
         headers: {
           'Content-Type': 'application/json',
-          Accept: 'text/event-stream',
+          // JSON first, so a validation failure answers 422 with a message
+          // instead of a redirect to an HTML page.
+          Accept: 'application/json, text/event-stream',
           'X-XSRF-TOKEN': xsrfToken(),
         },
         body: JSON.stringify({
@@ -98,11 +101,18 @@ export function useChat(endpoint: string) {
       });
 
       // A stream that closes without RUN_FINISHED never reached the provider
-      // (or lost the connection to it); there is nothing else to show for it.
-      if (!finished) {
+      // (or lost the connection to it), and a run that finishes without a word
+      // (a content filter, say) would leave a blank bubble that every later
+      // request then sends back as an empty turn.
+      if (!finished || reply.content === '') {
         throw new Error(__('The assistant did not reply. Check the provider key and the logs.'));
       }
     } catch (e) {
+      // reset() already cleared the conversation this call belonged to.
+      if (controller !== ownController) {
+        return;
+      }
+
       if (e instanceof DOMException && e.name === 'AbortError') {
         // A cancelled reply keeps what had already arrived.
         if (reply.content === '') {
@@ -115,8 +125,10 @@ export function useChat(endpoint: string) {
       error.value = e instanceof Error ? e.message : String(e);
       messages.value.pop();
     } finally {
-      pending.value = false;
-      controller = null;
+      if (controller === ownController) {
+        pending.value = false;
+        controller = null;
+      }
     }
   }
 
@@ -126,12 +138,28 @@ export function useChat(endpoint: string) {
 
   function reset(): void {
     cancel();
+    controller = null;
+    pending.value = false;
     messages.value = [];
     error.value = null;
     threadId = newId();
   }
 
   return { messages, pending, error, send, cancel, reset };
+}
+
+/**
+ * The earlier turns worth sending back: a user message that never got a reply
+ * (the send failed or was cancelled) is left out, so turns keep alternating and
+ * the window can never start on an assistant message.
+ */
+function completedTurns(all: ChatMessage[]): ChatMessage[] {
+  const turns = all.filter((message, i) =>
+    message.role === 'user' ? all[i + 1]?.role === 'assistant' : all[i - 1]?.role === 'user',
+  );
+  const recent = turns.slice(-HISTORY_LIMIT);
+
+  return recent[0]?.role === 'assistant' ? recent.slice(1) : recent;
 }
 
 /** Feeds every event of an SSE body to `onEvent`; resolves whether RUN_FINISHED arrived. */
