@@ -31,6 +31,10 @@ Horizon e progresso de jobs, e [AI.md](AI.md) para o assistente.
 
 ## Criando um novo projeto
 
+O instalador precisa, no host, de PHP 8.5 ou superior, `composer` e `npm`, e
+confere isso antes de baixar qualquer coisa. O projeto gerado, esse sim, roda em
+Docker.
+
 Instale o instalador uma vez por máquina:
 
 ```bash
@@ -43,7 +47,8 @@ Depois, para cada novo projeto:
 boilerplate new meu-app
 ```
 
-Isso baixa este repositório, copia `.env.example` para `.env`, roda
+Sem nenhuma flag, num terminal, ele abre um seletor para marcar o que incluir
+(`--no-interaction` assume nada). Isso baixa este repositório, copia `.env.example` para `.env`, roda
 `composer install`/`npm install` e remove os módulos opcionais que você não
 pediu. Eles moram aqui ligados, para serem desenvolvidos, revisados e testados
 como o resto — o instalador é quem tira.
@@ -54,7 +59,7 @@ como o resto — o instalador é quem tira.
 | `--ai` | Mantém o assistente: [Laravel AI SDK](https://laravel.com/docs/ai-sdk) com chat na landing page e dentro do app |
 | `--mvc` | Gera no layout MVC plano do Laravel, sem a camada de módulos |
 | `--ref` | Branch, tag ou commit do boilerplate a baixar (padrão: `main`) |
-| `--force`, `-f` | Sobrescreve o diretório de destino se ele já existir |
+| `--force`, `-f` | Substitui o diretório de destino se ele já existir. O projeto antigo só sai do lugar quando o novo está pronto; `.`, `..`, a home e pastas que contêm o diretório atual são recusados |
 
 As flags combinam:
 
