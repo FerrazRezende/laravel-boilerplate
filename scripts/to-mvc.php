@@ -721,9 +721,11 @@ file_put_contents('resources/js/app.js', $contents);
 
 replaceOrFail('vite.config.js', "\n            '@modules': path.resolve(import.meta.dirname, './Modules'),", '');
 
-replaceOrFail('phpunit.xml', "\n            <directory>Modules/*/tests/Unit</directory>", '');
-replaceOrFail('phpunit.xml', "\n            <directory>Modules/*/tests/Feature</directory>", '');
-replaceOrFail('phpunit.xml', "\n            <directory>Modules/*/app</directory>", '');
+foreach (['phpunit.xml', 'phpunit.services.xml'] as $config) {
+    replaceOrFail($config, "\n            <directory>Modules/*/tests/Unit</directory>", '');
+    replaceOrFail($config, "\n            <directory>Modules/*/tests/Feature</directory>", '');
+    replaceOrFail($config, "\n            <directory>Modules/*/app</directory>", '');
+}
 
 $composer = readJson('composer.json');
 unset($composer['extra']['merge-plugin'], $composer['config']['allow-plugins']['wikimedia/composer-merge-plugin']);
