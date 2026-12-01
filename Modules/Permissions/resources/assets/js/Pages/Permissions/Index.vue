@@ -2,6 +2,8 @@
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+
+defineOptions({ layout: AuthenticatedLayout });
 import { __ } from '@/composables/useLang';
 import {
     Table,
@@ -130,15 +132,14 @@ const pageTitle = computed(() => __('Permissions'));
 <template>
     <Head :title="pageTitle" />
 
-    <AuthenticatedLayout :auth="$page.props.auth">
-        <template #header>
+        <div class="mb-6">
             <h2 class="text-2xl font-semibold text-foreground">
                 {{ __('Permissions') }}
             </h2>
             <p class="text-sm text-muted-foreground mt-1">
                 {{ __('Manage system roles and permissions') }}
             </p>
-        </template>
+        </div>
 
         <div class="space-y-6">
             <!-- Roles Section -->
@@ -298,5 +299,5 @@ const pageTitle = computed(() => __('Permissions'));
                 </DialogFooter>
             </DialogContent>
         </Dialog>
-    </AuthenticatedLayout>
+    
 </template>

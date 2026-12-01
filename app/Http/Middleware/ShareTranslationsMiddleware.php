@@ -7,6 +7,7 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Nwidart\Modules\Facades\Module;
 use Symfony\Component\HttpFoundation\Response;
@@ -22,7 +23,13 @@ class ShareTranslationsMiddleware
     {
         $locale = App::getLocale();
 
-        Inertia::share('translations', $this->mergedTranslations($locale));
+        // A once prop is sent on the first page and omitted from later
+        // navigations; keying it by locale makes a language change fetch the
+        // new dictionary while ordinary navigation pays nothing for it.
+        Inertia::share(
+            'translations',
+            Inertia::once(fn () => $this->mergedTranslations($locale))->as("translations:{$locale}"),
+        );
         Inertia::share('locale', $locale);
         Inertia::share('locales', config('app.supported_locales', ['en']));
 
@@ -40,23 +47,36 @@ class ShareTranslationsMiddleware
      */
     private function mergedTranslations(string $locale): array
     {
-        $translations = [];
-
-        $rootFile = lang_path("{$locale}.json");
-        if (file_exists($rootFile)) {
-            $translations = json_decode(file_get_contents($rootFile), true) ?? [];
-        }
+        $files = [lang_path("{$locale}.json")];
 
         foreach (Module::allEnabled() as $module) {
-            $moduleFile = $module->getPath().'/lang/'.$locale.'.json';
-            if (file_exists($moduleFile)) {
-                $translations = array_merge(
-                    $translations,
-                    json_decode(file_get_contents($moduleFile), true) ?? [],
-                );
-            }
+            $files[] = $module->getPath().'/lang/'.$locale.'.json';
         }
 
-        return $translations;
+        // The fingerprint makes a language file edit invalidate its cached
+        // dictionary without needing a deploy-time cache clear.
+        $fingerprint = md5(implode('|', array_map(
+            fn (string $file) => is_file($file) ? $file.':'.filemtime($file).':'.filesize($file) : $file,
+            $files,
+        )));
+
+        return Cache::remember(
+            "inertia.translations.{$locale}.{$fingerprint}",
+            now()->addHour(),
+            function () use ($files): array {
+                $translations = [];
+
+                foreach ($files as $file) {
+                    if (is_file($file)) {
+                        $translations = array_merge(
+                            $translations,
+                            json_decode(file_get_contents($file), true) ?? [],
+                        );
+                    }
+                }
+
+                return $translations;
+            },
+        );
     }
 }

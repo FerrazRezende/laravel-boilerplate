@@ -3,6 +3,8 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { __ } from '@/composables/useLang';
 import { ref, computed } from 'vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+
+defineOptions({ layout: AuthenticatedLayout });
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -183,8 +185,7 @@ const submit = (): void => {
 <template>
     <Head :title="isEditing ? __('Edit Role') : __('New Role')" />
 
-    <AuthenticatedLayout :auth="$page.props.auth">
-        <template #header>
+        <div class="mb-6">
             <div class="flex items-center gap-4">
                 <Link :href="route('system.permissions.index')">
                     <Button variant="ghost" size="icon" :aria-label="__('Back')">
@@ -200,7 +201,7 @@ const submit = (): void => {
                     </p>
                 </div>
             </div>
-        </template>
+        </div>
 
         <div class="max-w-7xl">
             <div class="grid gap-6 lg:grid-cols-4">
@@ -325,5 +326,5 @@ const submit = (): void => {
                 </div>
             </div>
         </div>
-    </AuthenticatedLayout>
+    
 </template>

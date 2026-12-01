@@ -1,5 +1,7 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+
+defineOptions({ layout: AuthenticatedLayout });
 import DeleteUserForm from './Partials/DeleteUserForm.vue';
 import UpdatePasswordForm from './Partials/UpdatePasswordForm.vue';
 import UpdateProfileInformationForm from './Partials/UpdateProfileInformationForm.vue';
@@ -19,14 +21,13 @@ defineProps({
 <template>
     <Head :title="__('Profile')" />
 
-    <AuthenticatedLayout :auth="$page.props.auth">
-        <template #header>
+        <div class="mb-6">
             <h2
                 class="text-xl font-semibold leading-tight text-foreground"
             >
                 {{ __('Profile') }}
             </h2>
-        </template>
+        </div>
 
         <div class="py-12">
             <div class="mx-auto max-w-7xl space-y-6 sm:px-6 lg:px-8">
@@ -53,5 +54,5 @@ defineProps({
                 </div>
             </div>
         </div>
-    </AuthenticatedLayout>
+    
 </template>

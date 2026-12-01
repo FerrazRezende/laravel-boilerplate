@@ -5,6 +5,8 @@ import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue';
 import { useToast } from 'vue-toastification';
 import { useServerError } from '@/composables/useServerError';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+
+defineOptions({ layout: AuthenticatedLayout });
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -395,8 +397,7 @@ const userInitials = computed(() => {
 <template>
     <Head :title="__('Profile: :name', { name: user.name })" />
 
-    <AuthenticatedLayout :auth="$page.props.auth">
-        <template #header>
+        <div class="mb-6">
             <div class="flex items-center gap-4">
                 <Link :href="route('system.users.index')">
                     <Button variant="ghost" size="icon" :aria-label="__('Back')">
@@ -420,7 +421,7 @@ const userInitials = computed(() => {
                     </div>
                 </div>
             </div>
-        </template>
+        </div>
 
         <div>
             <PvTabs v-model="activeTab" :tabs="tabs">
@@ -654,5 +655,5 @@ const userInitials = computed(() => {
                 </PvTabsContent>
             </PvTabs>
         </div>
-    </AuthenticatedLayout>
+    
 </template>

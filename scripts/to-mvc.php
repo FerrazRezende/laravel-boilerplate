@@ -617,24 +617,37 @@ replaceOrFail('app/Http/Middleware/ShareTranslationsMiddleware.php', <<<'PHP'
      */
     private function mergedTranslations(string $locale): array
     {
-        $translations = [];
-
-        $rootFile = lang_path("{$locale}.json");
-        if (file_exists($rootFile)) {
-            $translations = json_decode(file_get_contents($rootFile), true) ?? [];
-        }
+        $files = [lang_path("{$locale}.json")];
 
         foreach (Module::allEnabled() as $module) {
-            $moduleFile = $module->getPath().'/lang/'.$locale.'.json';
-            if (file_exists($moduleFile)) {
-                $translations = array_merge(
-                    $translations,
-                    json_decode(file_get_contents($moduleFile), true) ?? [],
-                );
-            }
+            $files[] = $module->getPath().'/lang/'.$locale.'.json';
         }
 
-        return $translations;
+        // The fingerprint makes a language file edit invalidate its cached
+        // dictionary without needing a deploy-time cache clear.
+        $fingerprint = md5(implode('|', array_map(
+            fn (string $file) => is_file($file) ? $file.':'.filemtime($file).':'.filesize($file) : $file,
+            $files,
+        )));
+
+        return Cache::remember(
+            "inertia.translations.{$locale}.{$fingerprint}",
+            now()->addHour(),
+            function () use ($files): array {
+                $translations = [];
+
+                foreach ($files as $file) {
+                    if (is_file($file)) {
+                        $translations = array_merge(
+                            $translations,
+                            json_decode(file_get_contents($file), true) ?? [],
+                        );
+                    }
+                }
+
+                return $translations;
+            },
+        );
     }
 PHP, <<<'PHP'
     /**
@@ -645,13 +658,33 @@ PHP, <<<'PHP'
      */
     private function mergedTranslations(string $locale): array
     {
-        $file = lang_path("{$locale}.json");
+        $files = [lang_path("{$locale}.json")];
 
-        if (! file_exists($file)) {
-            return [];
-        }
+        // The fingerprint makes a language file edit invalidate its cached
+        // dictionary without needing a deploy-time cache clear.
+        $fingerprint = md5(implode('|', array_map(
+            fn (string $file) => is_file($file) ? $file.':'.filemtime($file).':'.filesize($file) : $file,
+            $files,
+        )));
 
-        return json_decode(file_get_contents($file), true) ?? [];
+        return Cache::remember(
+            "inertia.translations.{$locale}.{$fingerprint}",
+            now()->addHour(),
+            function () use ($files): array {
+                $translations = [];
+
+                foreach ($files as $file) {
+                    if (is_file($file)) {
+                        $translations = array_merge(
+                            $translations,
+                            json_decode(file_get_contents($file), true) ?? [],
+                        );
+                    }
+                }
+
+                return $translations;
+            },
+        );
     }
 PHP);
 

@@ -13,6 +13,8 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+
+defineOptions({ layout: AuthenticatedLayout });
 import type { Feature, FeatureCollection } from '@/types/feature';
 import { useToast } from '@/composables/useToast';
 import { useServerError } from '@/composables/useServerError';
@@ -72,8 +74,7 @@ const getStrategyBadgeVariant = (strategy: string): 'default' | 'secondary' | 'o
 <template>
     <Head :title="__('Feature Flags')" />
 
-    <AuthenticatedLayout :auth="$page.props.auth">
-        <template #header>
+        <div class="mb-6">
             <div class="flex items-center justify-between">
                 <div>
                     <h2 class="text-2xl font-semibold text-foreground">
@@ -84,7 +85,7 @@ const getStrategyBadgeVariant = (strategy: string): 'default' | 'secondary' | 'o
                     </p>
                 </div>
             </div>
-        </template>
+        </div>
 
         <div class="bg-card shadow-sm rounded-lg border border-border">
             <Table>
@@ -141,5 +142,5 @@ const getStrategyBadgeVariant = (strategy: string): 'default' | 'secondary' | 'o
                 </TableBody>
             </Table>
         </div>
-    </AuthenticatedLayout>
+    
 </template>

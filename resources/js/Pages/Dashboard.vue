@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+
+defineOptions({ layout: AuthenticatedLayout });
 import { __ } from '@/composables/useLang';
 
 defineProps<{
@@ -19,17 +21,16 @@ defineProps<{
 <template>
     <Head :title="__('Dashboard')" />
 
-    <AuthenticatedLayout :auth="auth">
-        <template #header>
+        <div class="mb-6">
             <h1 class="text-2xl font-semibold text-foreground">
                 {{ __('Dashboard') }}
             </h1>
-        </template>
+        </div>
 
         <div class="space-y-6">
             <h2 class="break-words text-3xl font-bold text-foreground">
                 {{ __('Welcome, :name!', { name: auth.user.name }) }}
             </h2>
         </div>
-    </AuthenticatedLayout>
+    
 </template>

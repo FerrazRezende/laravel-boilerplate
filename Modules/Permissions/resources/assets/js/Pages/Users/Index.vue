@@ -5,6 +5,8 @@ import { ref, onMounted, onUnmounted } from 'vue';
 import { useToast } from 'vue-toastification';
 import { useServerError } from '@/composables/useServerError';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+
+defineOptions({ layout: AuthenticatedLayout });
 import {
     Table,
     TableBody,
@@ -275,15 +277,14 @@ const getUserStatus = (userId: string): UserStatus => {
 <template>
     <Head :title="__('Users')" />
 
-    <AuthenticatedLayout :auth="$page.props.auth">
-        <template #header>
+        <div class="mb-6">
             <h2 class="text-2xl font-semibold text-foreground">
                 {{ __('Users') }}
             </h2>
             <p class="text-sm text-muted-foreground mt-1">
                 {{ __('Manage system users') }}
             </p>
-        </template>
+        </div>
 
         <div class="space-y-4">
             <div class="flex items-center gap-4">
@@ -538,5 +539,5 @@ const getUserStatus = (userId: string): UserStatus => {
                 </DialogFooter>
             </DialogContent>
         </Dialog>
-    </AuthenticatedLayout>
+    
 </template>

@@ -3,6 +3,8 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { Head, router, usePoll } from '@inertiajs/vue3';
 import { Activity, ExternalLink, Play } from '@lucide/vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+
+defineOptions({ layout: AuthenticatedLayout });
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -88,10 +90,9 @@ const queueVariant = (name: string) => {
 <template>
     <Head :title="__('Jobs')" />
 
-    <AuthenticatedLayout :auth="$page.props.auth">
-        <template #header>
+        <div class="mb-6">
             <h1 class="text-2xl font-semibold text-foreground">{{ __('Running jobs') }}</h1>
-        </template>
+        </div>
 
         <div class="space-y-6">
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -211,5 +212,5 @@ const queueVariant = (name: string) => {
                 </CardContent>
             </Card>
         </div>
-    </AuthenticatedLayout>
+    
 </template>

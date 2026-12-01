@@ -37,6 +37,8 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+
+defineOptions({ layout: AuthenticatedLayout });
 import Pagination from '@/components/Pagination.vue';
 import { ArrowLeft, Play, Square, History, UserPlus, X, Users } from '@lucide/vue';
 import { ref, computed, watch, nextTick } from 'vue';
@@ -241,8 +243,7 @@ const accessDisplay = computed(() => {
 <template>
     <Head :title="`${feature.display_name} - ${__('Feature Flags')}`" />
 
-    <AuthenticatedLayout :auth="$page.props.auth">
-        <template #header>
+        <div class="mb-6">
             <div class="flex items-center gap-4">
                 <Link :href="route('system.features.index')">
                     <Button variant="ghost" size="icon" :aria-label="__('Back')">
@@ -258,7 +259,7 @@ const accessDisplay = computed(() => {
                     </p>
                 </div>
             </div>
-        </template>
+        </div>
 
         <div class="space-y-6">
             <!-- Status Card -->
@@ -537,5 +538,5 @@ const accessDisplay = computed(() => {
                 </CardContent>
             </Card>
         </div>
-    </AuthenticatedLayout>
+    
 </template>
