@@ -1,4 +1,4 @@
-export type NotificationType = 'database_created' | 'database_failed' | 'schema_changed' | 'backup_completed';
+export type NotificationType = 'info' | 'success' | 'warning' | 'error';
 
 export interface Notification {
   id: string;

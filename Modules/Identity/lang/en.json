@@ -33,8 +33,5 @@
     "Accept invitation": "Accept invitation",
     "Your password has been set.": "Your password has been set.",
     "You are signed in as :current. Sign out to accept the invitation for :email.": "You are signed in as :current. Sign out to accept the invitation for :email.",
-    "Database created": "Database created",
-    "Database failed": "Database failed",
-    "Schema changed": "Schema changed",
-    "Backup completed": "Backup completed"
+    "Info": "Info"
 }

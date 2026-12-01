@@ -17,7 +17,7 @@ class NotificationIsolationTest extends TestCase
     {
         return Notification::create([
             'user_id' => $user->id,
-            'type' => 'schema_changed',
+            'type' => 'info',
             'title' => $title,
             'message' => 'Body',
         ]);

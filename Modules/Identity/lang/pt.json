@@ -33,8 +33,5 @@
     "Accept invitation": "Aceitar convite",
     "Your password has been set.": "Sua senha foi definida.",
     "You are signed in as :current. Sign out to accept the invitation for :email.": "Você está conectado como :current. Saia para aceitar o convite de :email.",
-    "Database created": "Banco de dados criado",
-    "Database failed": "Falha no banco de dados",
-    "Schema changed": "Esquema alterado",
-    "Backup completed": "Backup concluído"
+    "Info": "Informação"
 }
