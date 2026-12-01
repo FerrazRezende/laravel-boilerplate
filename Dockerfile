@@ -14,20 +14,15 @@ FROM php:8.5-fpm AS base
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y \
-    git \
     curl \
     libpng-dev \
     libonig-dev \
     libxml2-dev \
     libzip-dev \
-    zip \
-    unzip \
-    postgresql-client \
     libpq-dev \
     libfreetype6-dev \
     libjpeg62-turbo-dev \
     libwebp-dev \
-    supervisor \
     libssl-dev \
     libcurl4-openssl-dev \
     && rm -rf /var/lib/apt/lists/*
@@ -70,6 +65,9 @@ EXPOSE 8000
 
 FROM base AS dev
 
+RUN apt-get update && apt-get install -y git zip unzip postgresql-client \
+    && rm -rf /var/lib/apt/lists/*
+
 # Install Composer
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
@@ -98,6 +96,9 @@ CMD ["php", "artisan", "octane:start", "--server=swoole", "--host=0.0.0.0", "--p
 # ---------------------------------------------------------------------------
 
 FROM base AS vendor
+
+RUN apt-get update && apt-get install -y git zip unzip \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
@@ -142,7 +143,8 @@ RUN npm ci --no-audit --no-fund && npm run build
 
 FROM base AS production
 
-COPY docker/php/php.ini /usr/local/etc/php/conf.d/custom.ini
+COPY docker/php/php.prod.ini /usr/local/etc/php/conf.d/custom.ini
+COPY docker/production-entrypoint.sh /usr/local/bin/production-entrypoint
 
 COPY --from=vendor --chown=www-data:www-data /var/www/html /var/www/html
 COPY --from=assets --chown=www-data:www-data /var/www/html/public/build /var/www/html/public/build
@@ -153,4 +155,8 @@ RUN mkdir -p storage/framework/cache/data storage/framework/sessions storage/fra
 
 USER www-data
 
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+    CMD curl -fs http://127.0.0.1:8000/up || exit 1
+
+ENTRYPOINT ["production-entrypoint"]
 CMD ["php", "artisan", "octane:start", "--server=swoole", "--host=0.0.0.0", "--port=8000"]

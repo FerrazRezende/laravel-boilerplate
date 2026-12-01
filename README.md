@@ -96,10 +96,28 @@ As `VITE_*` entram no bundle na hora do build (o `.env` não está no contexto),
 então a chave e o endereço do Reverb têm de ser passados como `--build-arg`.
 
 Ele leva só o código, o `vendor` sem pacotes de dev e os assets já
-compilados, e roda como `www-data`. O `.env` fica de fora pelo
-`.dockerignore` — a configuração entra por variáveis de ambiente do
-orquestrador. Depois de subir, rode `php artisan migrate --force` e, para
-criar o primeiro admin, use o tinker: o `UserSeeder` não roda em produção.
+compilados, e roda como `www-data`, com OPcache sem revalidar arquivos e um
+`HEALTHCHECK` em `/up`. O `.env` fica de fora pelo `.dockerignore` — a
+configuração entra por variáveis de ambiente do orquestrador.
+
+Ao subir, o entrypoint roda `migrate --force --isolated` e guarda em cache a
+config, as rotas, os eventos e as views. **Nenhum seeder roda em produção**:
+os papéis e permissões padrão vêm de uma migration. Se alguma credencial do
+`.env.example` (`DB_PASSWORD=secret`, `REVERB_APP_SECRET`, ...) ou
+`APP_DEBUG=true` estiver em uso, o entrypoint imprime um aviso vermelho e
+grande; troque antes de publicar. Para criar o primeiro admin, use o tinker.
+
+A mesma imagem roda os outros processos, trocando o comando. Eles não devem
+migrar, então ponha `RUN_MIGRATIONS=false` neles:
+
+```bash
+php artisan horizon                          # filas
+php artisan schedule:work                    # tarefas agendadas
+php artisan reverb:start --host=0.0.0.0      # websocket
+```
+
+Sem o Horizon os jobs não rodam, sem o scheduler a limpeza diária não
+acontece e sem o Reverb a presença e o progresso dos jobs ficam mudos.
 
 ## Atualizando um banco que já existia (Postgres 16 para 19)
 
