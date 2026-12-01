@@ -20,6 +20,7 @@ use Modules\Permissions\Http\Requests\UpdateUserRequest;
 use Modules\Permissions\Http\Requests\UpdateUserRoleRequest;
 use Modules\Permissions\Http\Resources\SystemUserResource;
 use Modules\Presence\Services\UserActivityService;
+use Modules\Presence\Services\UserStatusService;
 use Modules\Profile\Http\Resources\UserProfileResource;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -38,6 +39,13 @@ class UserController extends Controller
             ->matching($search)
             ->orderBy('name')
             ->paginate(20);
+
+        // One MGET for the whole page instead of one Redis GET per resource.
+        $statuses = app(UserStatusService::class)->getMultipleStatuses($users->pluck('id')->all());
+        $users->through(fn (User $user) => $user->setAttribute(
+            'presence_status',
+            $statuses[$user->id],
+        ));
 
         if ($request->wantsJson()) {
             return SystemUserResource::collection($users);
@@ -91,7 +99,7 @@ class UserController extends Controller
     public function show(Request $request, User $user)
     {
         Gate::authorize('view', $user);
-        $user->load(['roles.permissions', 'permissions']);
+        $this->loadUserAccess($user);
 
         if ($request->wantsJson()) {
             return new UserProfileResource($user);
@@ -144,7 +152,7 @@ class UserController extends Controller
         });
 
         // Reload relationships
-        $user->load(['roles.permissions', 'permissions']);
+        $this->loadUserAccess($user);
 
         if ($request->wantsJson()) {
             return new UserProfileResource($user);
@@ -171,7 +179,7 @@ class UserController extends Controller
         });
 
         // Reload relationships
-        $user->load(['roles.permissions', 'permissions']);
+        $this->loadUserAccess($user);
 
         if ($request->wantsJson()) {
             return new UserProfileResource($user);
@@ -233,6 +241,15 @@ class UserController extends Controller
             'last_page' => $activities->lastPage(),
             'per_page' => $activities->perPage(),
             'total' => $activities->total(),
+        ]);
+    }
+
+    private function loadUserAccess(User $user): void
+    {
+        $user->load([
+            'roles' => fn ($query) => $query->withCount('users'),
+            'roles.permissions',
+            'permissions',
         ]);
     }
 

@@ -22,7 +22,7 @@ class UpdateFeatureRequest extends FormRequest
         return [
             'percentage' => ['nullable', 'integer', 'min:0', 'max:100'],
             'user_ids' => ['nullable', 'array'],
-            'user_ids.*' => ['string'],
+            'user_ids.*' => ['string', 'exists:users,id'],
         ];
     }
 }

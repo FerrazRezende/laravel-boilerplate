@@ -55,18 +55,20 @@ class FeatureFlagController extends Controller
         }
 
         $history = $this->featureService->getHistory($feature);
-        $users = User::select(['id', 'name', 'email', 'avatar'])
-            ->orderBy('name')
-            ->get();
+        $search = $request->input('search');
 
-        // Calculate which users have access to this feature
-        $usersWithAccess = $this->featureService->usersWithAccess($feature, $users)->toArray();
+        $users = User::select(['id', 'name', 'email', 'avatar'])
+            ->matching($search)
+            ->orderBy('name')
+            ->paginate(20);
 
         return Inertia::render('Features/Show', [
             'feature' => (new FeatureResource($featureDto))->toArray($request),
             'history' => $history,
-            'users' => $users,
-            'usersWithAccess' => $usersWithAccess,
+            'users' => $users->toArray(),
+            'usersTotal' => User::count(),
+            'usersWithAccessCount' => $this->featureService->countUsersWithAccess($feature),
+            'filters' => ['search' => $search],
             'can' => ['update' => $request->user()->can('update', FeatureSetting::class)],
         ]);
     }
@@ -139,7 +141,7 @@ class FeatureFlagController extends Controller
     public function addUser(Request $request, string $feature)
     {
         Gate::authorize('update', FeatureSetting::class);
-        $request->validate(['user_id' => 'required|string']);
+        $request->validate(['user_id' => 'required|string|exists:users,id']);
 
         $featureDto = $this->featureService->addUser(
             $feature,

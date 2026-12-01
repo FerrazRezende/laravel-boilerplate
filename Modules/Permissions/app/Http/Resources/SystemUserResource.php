@@ -27,7 +27,8 @@ class SystemUserResource extends JsonResource
             'bio' => $this->bio,
             'is_admin' => $this->is_admin,
             'active' => $this->active,
-            'status' => $statusService->getStatus($this->resource)->value,
+            'status' => $this->resource->getAttribute('presence_status')
+                ?? $statusService->getStatus($this->resource)->value,
             'roles' => $this->whenLoaded('roles', fn () => $this->roles->pluck('name')),
             'permissions' => $this->whenLoaded('permissions', fn () => $this->permissions->pluck('name')),
             'password_changed_at' => $this->password_changed_at?->toISOString(),

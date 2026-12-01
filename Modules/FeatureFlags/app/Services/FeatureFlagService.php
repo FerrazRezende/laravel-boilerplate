@@ -97,13 +97,21 @@ class FeatureFlagService
             $setting = FeatureSetting::where('feature_name', $featureName)->first();
             $previousState = $setting?->toArray() ?? $this->defaultState($featureName);
 
-            $setting ??= FeatureSetting::create([
-                'feature_name' => $featureName,
-                'strategy' => RolloutStrategyEnum::INACTIVE,
-                'percentage' => 0,
-                'user_ids' => null,
-                'is_active' => false,
-            ]);
+            // Two requests can both see no row and try to insert. createOrFirst
+            // catches the unique violation and returns the winner.
+            $setting ??= FeatureSetting::query()->createOrFirst(
+                ['feature_name' => $featureName],
+                [
+                    'strategy' => RolloutStrategyEnum::INACTIVE,
+                    'percentage' => 0,
+                    'user_ids' => null,
+                    'is_active' => false,
+                ],
+            );
+
+            if ($strategy === RolloutStrategyEnum::USERS) {
+                $options['user_ids'] = $this->lockUsers($options['user_ids'] ?? []);
+            }
 
             $setting->update([
                 ...$this->strategyAttributes($strategy, $options),
@@ -130,13 +138,15 @@ class FeatureFlagService
             $setting = FeatureSetting::where('feature_name', $featureName)->first();
             $previousState = $setting?->toArray() ?? $this->defaultState($featureName);
 
-            $setting ??= FeatureSetting::create([
-                'feature_name' => $featureName,
-                'strategy' => RolloutStrategyEnum::INACTIVE,
-                'percentage' => 0,
-                'user_ids' => null,
-                'is_active' => false,
-            ]);
+            $setting ??= FeatureSetting::query()->createOrFirst(
+                ['feature_name' => $featureName],
+                [
+                    'strategy' => RolloutStrategyEnum::INACTIVE,
+                    'percentage' => 0,
+                    'user_ids' => null,
+                    'is_active' => false,
+                ],
+            );
 
             // Keep the rollout configuration so switching the flag back on
             // resumes the same audience instead of silently becoming "all".
@@ -162,9 +172,14 @@ class FeatureFlagService
             $setting = FeatureSetting::where('feature_name', $featureName)->firstOrFail();
             $previousState = $setting->toArray();
 
+            $userIds = $options['user_ids'] ?? null;
+            if ($userIds !== null) {
+                $userIds = $this->lockUsers($userIds);
+            }
+
             $updateData = array_filter([
                 'percentage' => $options['percentage'] ?? null,
-                'user_ids' => $options['user_ids'] ?? null,
+                'user_ids' => $userIds,
             ], fn ($v) => $v !== null);
 
             if (empty($updateData)) {
@@ -191,6 +206,8 @@ class FeatureFlagService
         DB::transaction(function () use ($featureName, $userId, $actor): void {
             $setting = FeatureSetting::where('feature_name', $featureName)->firstOrFail();
             $previousState = $setting->toArray();
+
+            $this->lockUsers([$userId]);
 
             $userIds = $setting->user_ids ?? [];
             if (in_array($userId, $userIds)) {
@@ -295,6 +312,63 @@ class FeatureFlagService
         return $users
             ->filter(fn (User $user) => $this->decide($featureName, $setting, $user))
             ->values();
+    }
+
+    /**
+     * How many users the rollout reaches, without materialising every user
+     * object on the flags screen.
+     */
+    public function countUsersWithAccess(string $featureName): int
+    {
+        $setting = FeatureSetting::where('feature_name', $featureName)->first();
+
+        if ($setting === null) {
+            return $this->isFeatureActiveByDefault($featureName) ? User::count() : 0;
+        }
+
+        if (! $setting->is_active) {
+            return 0;
+        }
+
+        return match ($setting->strategy) {
+            RolloutStrategyEnum::ALL => User::count(),
+            RolloutStrategyEnum::USERS => User::query()
+                ->whereIn('id', $setting->user_ids ?? [])
+                ->count(),
+            RolloutStrategyEnum::PERCENTAGE => User::query()
+                ->pluck('id')
+                ->filter(fn ($id) => $this->checkPercentage($featureName, $id, $setting->percentage))
+                ->count(),
+            RolloutStrategyEnum::INACTIVE => 0,
+        };
+    }
+
+    /**
+     * Allowlist ids must name real accounts. Locking them inside the writing
+     * transaction stops a delete from turning a just-saved id into a dangling
+     * one that the flag can never reach.
+     *
+     * @param  array<int, string>  $userIds
+     * @return list<string>
+     */
+    private function lockUsers(array $userIds): array
+    {
+        $userIds = array_values(array_unique(array_map('strval', $userIds)));
+
+        if ($userIds === []) {
+            return [];
+        }
+
+        $existing = User::query()
+            ->whereIn('id', $userIds)
+            ->lockForUpdate()
+            ->pluck('id')
+            ->map(fn ($id) => (string) $id)
+            ->all();
+
+        abort_if(count($existing) !== count($userIds), 422);
+
+        return $userIds;
     }
 
     // No admin exemption: a flag that is off is off for everyone, so an admin sees

@@ -36,8 +36,8 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import Pagination from '@/components/Pagination.vue';
 import { ArrowLeft, Play, Square, History, UserPlus, X, Users } from '@lucide/vue';
 import { ref, computed, watch, nextTick } from 'vue';
 import type { Feature } from '@/types/feature';
@@ -59,16 +59,26 @@ interface User {
     avatar?: string;
 }
 
+interface PaginatedUsers {
+    data: User[];
+    links: { url: string | null; label: string; active: boolean }[];
+    current_page: number;
+    last_page: number;
+}
+
 interface Props {
     feature: Feature;
     history: HistoryItem[];
-    users: User[];
-    usersWithAccess: User[];
+    users: PaginatedUsers;
+    usersTotal: number;
+    usersWithAccessCount: number;
+    filters?: { search: string | null };
     can: { update: boolean };
 }
 
 const props = defineProps<Props>();
 const toast = useToast();
+const search = ref(props.filters?.search ?? '');
 
 const showActivateDialog = ref(false);
 const showDeactivateDialog = ref(false);
@@ -80,9 +90,15 @@ const percentage = ref(50);
 const selectedUserIds = ref<string[]>([]);
 const selectedUserId = ref<string>(''); // Temporary for Select v-model
 
+const selectedUsers = ref<User[]>([]);
+
 // Watch for Select changes
 watch(selectedUserId, (newId) => {
     if (newId && !selectedUserIds.value.includes(newId)) {
+        const user = props.users.data.find((candidate) => candidate.id === newId);
+        if (user) {
+            selectedUsers.value.push(user);
+        }
         selectedUserIds.value.push(newId);
     }
     // Reset to allow selecting another
@@ -90,6 +106,14 @@ watch(selectedUserId, (newId) => {
         selectedUserId.value = '';
     });
 });
+
+const searchUsers = (): void => {
+    router.get(
+        route('system.features.show', props.feature.name),
+        { search: search.value || undefined },
+        { preserveState: true, preserveScroll: true, only: ['users', 'filters'] },
+    );
+};
 
 const actionLabel = computed(() => {
     switch (props.feature.strategy) {
@@ -104,14 +128,10 @@ const actionLabel = computed(() => {
     }
 });
 
-// Get selected users details
-const selectedUsers = computed(() => {
-    return props.users.filter(u => selectedUserIds.value.includes(u.id));
-});
-
 // Remove user from selection
 const removeUser = (userId: string) => {
     selectedUserIds.value = selectedUserIds.value.filter(id => id !== userId);
+    selectedUsers.value = selectedUsers.value.filter(user => user.id !== userId);
 };
 
 const activateFeature = () => {
@@ -190,6 +210,7 @@ const openActivateDialog = () => {
     strategy.value = 'all';
     percentage.value = 50;
     selectedUserIds.value = [];
+    selectedUsers.value = [];
     selectedUserId.value = '';
     showActivateDialog.value = true;
 };
@@ -204,9 +225,9 @@ const accessDisplay = computed(() => {
         case 'all':
             return { type: 'all', message: __('All users are seeing this feature') };
         case 'percentage':
-            return { type: 'percentage', message: `${props.feature.percentage}% ${__('of users')} (${props.usersWithAccess.length} ${__('of')} ${props.users.length})` };
+            return { type: 'percentage', message: `${props.feature.percentage}% ${__('of users')} (${props.usersWithAccessCount} ${__('of')} ${props.usersTotal})` };
         case 'users':
-            return { type: 'users', message: __(':count user(s) selected', { count: props.usersWithAccess.length }) };
+            return { type: 'users', message: __(':count user(s) selected', { count: props.usersWithAccessCount }) };
         default:
             return { type: 'none', message: __('No users have access') };
     }
@@ -324,6 +345,13 @@ const accessDisplay = computed(() => {
                                         <div v-if="strategy === 'users'" class="space-y-3">
                                             <Label>{{ __('Select users') }}</Label>
 
+                                            <Input
+                                                v-model="search"
+                                                type="search"
+                                                :placeholder="__('Search users...')"
+                                                @keyup.enter="searchUsers"
+                                            />
+
                                             <!-- User Select -->
                                             <Select v-model="selectedUserId">
                                                 <SelectTrigger>
@@ -331,7 +359,7 @@ const accessDisplay = computed(() => {
                                                 </SelectTrigger>
                                                 <SelectContent>
                                                     <SelectItem
-                                                        v-for="user in users.filter(u => !selectedUserIds.includes(u.id))"
+                                                        v-for="user in users.data.filter(u => !selectedUserIds.includes(u.id))"
                                                         :key="user.id"
                                                         :value="String(user.id)"
                                                     >
@@ -339,6 +367,12 @@ const accessDisplay = computed(() => {
                                                     </SelectItem>
                                                 </SelectContent>
                                             </Select>
+
+                                            <Pagination
+                                                :links="users.links"
+                                                :current-page="users.current_page"
+                                                :last-page="users.last_page"
+                                            />
 
                                             <!-- Selected Users Tags -->
                                             <div v-if="selectedUsers.length > 0" class="flex flex-wrap gap-2">
@@ -421,46 +455,21 @@ const accessDisplay = computed(() => {
                     <CardDescription>{{ accessDisplay.message }}</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <!-- All users message -->
                     <div v-if="accessDisplay.type === 'all'" class="text-center py-8">
                         <div class="text-green-500 font-semibold text-lg mb-2">
                             {{ __('All users are seeing this feature') }}
                         </div>
                         <p class="text-muted-foreground text-sm">
-                            {{ __('Total users in system', { count: users.length }) }}
+                            {{ __('Total users in system', { count: usersTotal }) }}
                         </p>
                     </div>
 
-                    <!-- Users table for percentage and users strategies -->
-                    <Table v-else-if="usersWithAccess.length > 0">
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead class="w-[60px]"></TableHead>
-                                <TableHead>{{ __('Name') }}</TableHead>
-                                <TableHead>{{ __('Email') }}</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            <TableRow v-for="user in usersWithAccess" :key="user.id">
-                                <TableCell>
-                                    <Avatar class="h-8 w-8">
-                                        <AvatarImage v-if="user.avatar" :src="user.avatar" />
-                                        <AvatarFallback class="bg-primary text-primary-foreground text-xs">
-                                            {{ user.name.slice(0, 2).toUpperCase() }}
-                                        </AvatarFallback>
-                                    </Avatar>
-                                </TableCell>
-                                <TableCell class="font-medium">
-                                    {{ user.name }}
-                                </TableCell>
-                                <TableCell class="text-muted-foreground">
-                                    {{ user.email }}
-                                </TableCell>
-                            </TableRow>
-                        </TableBody>
-                    </Table>
+                    <div v-else-if="usersWithAccessCount > 0" class="text-center py-8">
+                        <p class="text-lg font-semibold">
+                            {{ __(':count user(s) selected', { count: usersWithAccessCount }) }}
+                        </p>
+                    </div>
 
-                    <!-- No users message -->
                     <div v-else class="text-center py-8 text-muted-foreground">
                         {{ __('No users have access') }}
                     </div>
