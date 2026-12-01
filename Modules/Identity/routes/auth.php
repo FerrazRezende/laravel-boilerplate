@@ -3,14 +3,11 @@
 use Illuminate\Support\Facades\Route;
 use Modules\Identity\Http\Controllers\AuthenticatedSessionController;
 use Modules\Identity\Http\Controllers\ConfirmablePasswordController;
-use Modules\Identity\Http\Controllers\EmailVerificationNotificationController;
-use Modules\Identity\Http\Controllers\EmailVerificationPromptController;
 use Modules\Identity\Http\Controllers\InvitationController;
 use Modules\Identity\Http\Controllers\NewPasswordController;
 use Modules\Identity\Http\Controllers\PasswordController;
 use Modules\Identity\Http\Controllers\PasswordResetLinkController;
 use Modules\Identity\Http\Controllers\RegisteredUserController;
-use Modules\Identity\Http\Controllers\VerifyEmailController;
 
 Route::middleware('guest')->group(function () {
     // Off in config/auth.php means the routes do not exist at all, so
@@ -49,17 +46,6 @@ Route::post('invitation', [InvitationController::class, 'store'])
     ->name('invitation.store');
 
 Route::middleware('auth')->group(function () {
-    Route::get('verify-email', EmailVerificationPromptController::class)
-        ->name('verification.notice');
-
-    Route::get('verify-email/{id}/{hash}', VerifyEmailController::class)
-        ->middleware(['signed', 'throttle:6,1'])
-        ->name('verification.verify');
-
-    Route::post('email/verification-notification', [EmailVerificationNotificationController::class, 'store'])
-        ->middleware('throttle:6,1')
-        ->name('verification.send');
-
     Route::get('confirm-password', [ConfirmablePasswordController::class, 'show'])
         ->name('password.confirm');
 

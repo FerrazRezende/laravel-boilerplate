@@ -15,8 +15,7 @@ Route::middleware(['web', 'auth'])->group(function () {
     Route::patch('/profile', [ProfileInformationController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileInformationController::class, 'destroy'])->name('profile.destroy');
     Route::patch('/profile/locale', [ProfileLocaleController::class, 'update'])
-        ->name('profile.locale.update')
-        ->middleware(['auth', 'verified']);
+        ->name('profile.locale.update');
     Route::post('/profile/photo', [ProfilePhotoController::class, 'store'])
         ->name('profile.photo.store');
     Route::delete('/profile/photo', [ProfilePhotoController::class, 'destroy'])

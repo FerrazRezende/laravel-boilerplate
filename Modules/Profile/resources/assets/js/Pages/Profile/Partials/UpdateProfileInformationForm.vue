@@ -14,15 +14,6 @@ import { __ } from '@/composables/useLang';
 import { Link, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
-defineProps({
-    mustVerifyEmail: {
-        type: Boolean,
-    },
-    status: {
-        type: String,
-    },
-});
-
 const page = usePage();
 // Read through the page props rather than snapshotting the object: after an
 // upload redirects back, the new avatar has to replace the old one here.
@@ -140,27 +131,6 @@ const removePhoto = () => {
                         <p v-if="form.errors.email" id="email-error" role="alert" class="text-sm text-destructive">
                             {{ form.errors.email }}
                         </p>
-                    </div>
-
-                    <div v-if="mustVerifyEmail && user.email_verified_at === null">
-                        <p class="mt-2 text-sm text-foreground">
-                            {{ __('Your email address is unverified.') }}
-                            <Link
-                                :href="route('verification.send')"
-                                method="post"
-                                as="button"
-                                class="rounded-md text-sm text-muted-foreground underline hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
-                            >
-                                {{ __('Click here to re-send the verification email.') }}
-                            </Link>
-                        </p>
-
-                        <div
-                            v-show="status === 'verification-link-sent'"
-                            class="mt-2 text-sm font-medium text-success"
-                        >
-                            {{ __('A new verification link has been sent to your email address.') }}
-                        </div>
                     </div>
 
                     <div class="flex items-center gap-4">

@@ -689,39 +689,35 @@ PHP, <<<'PHP'
 PHP);
 
 // One page tree again, so Inertia's own resolver does the lookup directly.
-foreach (['resources/js/app.js', 'resources/js/ssr.js'] as $entry) {
-    $indent = $entry === 'resources/js/ssr.js' ? '        ' : '    ';
-
-    replaceOrFail($entry, <<<JS
-{$indent}resolve: (name) => {
-{$indent}    const pages = {
-{$indent}        ...import.meta.glob('./Pages/**/*.vue'),
-{$indent}        ...import.meta.glob('/Modules/*/resources/assets/js/Pages/**/*.vue'),
-{$indent}    };
-JS, <<<JS
-{$indent}resolve: (name) =>
-{$indent}    resolvePageComponent(
-{$indent}        `./Pages/\${name}.vue`,
-{$indent}        import.meta.glob('./Pages/**/*.vue'),
-{$indent}    ),
+replaceOrFail('resources/js/app.js', <<<'JS'
+    resolve: (name) => {
+        const pages = {
+            ...import.meta.glob('./Pages/**/*.vue'),
+            ...import.meta.glob('/Modules/*/resources/assets/js/Pages/**/*.vue'),
+        };
+JS, <<<'JS'
+    resolve: (name) =>
+        resolvePageComponent(
+            `./Pages/${name}.vue`,
+            import.meta.glob('./Pages/**/*.vue'),
+        ),
 JS);
 
-    // Drop whatever is left of the old body: the suffix-match workaround.
-    $contents = file_get_contents($entry);
-    $contents = preg_replace(
-        '/\n[ ]*\/\/ Module pages glob.*?\n[ ]*\},\n/s',
-        "\n",
-        $contents,
-        1,
-    ) ?? $contents;
-    $contents = preg_replace(
-        '/\n[ ]*const path = Object\.keys\(pages\).*?\n[ ]*\},\n/s',
-        "\n",
-        $contents,
-        1,
-    ) ?? $contents;
-    file_put_contents($entry, $contents);
-}
+// Drop whatever is left of the old body: the suffix-match workaround.
+$contents = file_get_contents('resources/js/app.js');
+$contents = preg_replace(
+    '/\n[ ]*\/\/ Module pages glob.*?\n[ ]*\},\n/s',
+    "\n",
+    $contents,
+    1,
+) ?? $contents;
+$contents = preg_replace(
+    '/\n[ ]*const path = Object\.keys\(pages\).*?\n[ ]*\},\n/s',
+    "\n",
+    $contents,
+    1,
+) ?? $contents;
+file_put_contents('resources/js/app.js', $contents);
 
 replaceOrFail('vite.config.js', "\n            '@modules': path.resolve(import.meta.dirname, './Modules'),", '');
 
