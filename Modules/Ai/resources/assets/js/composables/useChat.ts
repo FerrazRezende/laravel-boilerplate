@@ -30,8 +30,10 @@ export function useChat(endpoint: string) {
     pending.value = true;
 
     // The reply is appended to as chunks arrive, so the bubble fills in live.
-    const reply: ChatMessage = { role: 'assistant', content: '' };
-    messages.value.push(reply);
+    // It has to be read back from the array: the object pushed in is the raw
+    // one, and writing to it bypasses Vue's reactive proxy, so nothing redraws.
+    messages.value.push({ role: 'assistant', content: '' });
+    const reply = messages.value[messages.value.length - 1];
 
     try {
       const response = await fetch(endpoint, {

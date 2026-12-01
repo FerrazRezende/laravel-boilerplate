@@ -6,6 +6,7 @@ namespace Modules\Permissions\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Modules\Permissions\Http\Requests\StoreRoleRequest;
 use Modules\Permissions\Http\Requests\SyncRolePermissionsRequest;
@@ -21,6 +22,8 @@ class RoleController extends Controller
      */
     public function create(Request $request)
     {
+        Gate::authorize('create', Role::class);
+
         return Inertia::render('Roles/Form', [
             'allPermissions' => Permission::orderBy('name')->get(['id', 'name', 'guard_name']),
         ]);
@@ -31,6 +34,7 @@ class RoleController extends Controller
      */
     public function edit(Request $request, Role $role)
     {
+        Gate::authorize('update', $role);
         $role->load('permissions');
 
         return Inertia::render('Roles/Form', [
@@ -106,6 +110,7 @@ class RoleController extends Controller
      */
     public function destroy(Request $request, Role $role)
     {
+        Gate::authorize('delete', $role);
         // Check if role has users
         if ($role->users()->exists()) {
             return redirect()->back()->withErrors([

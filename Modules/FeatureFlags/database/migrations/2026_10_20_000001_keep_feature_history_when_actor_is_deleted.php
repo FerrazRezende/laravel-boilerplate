@@ -26,11 +26,15 @@ return new class extends Migration
 
     public function down(): void
     {
+        // Rows whose actor was deleted have nothing to point back at. Deleting them would
+        // erase audit history on rollback, so fail and let the operator decide.
+        if (DB::table('feature_histories')->whereNull('actor_id')->exists()) {
+            throw new RuntimeException('Cannot roll back: feature_histories has rows with a deleted actor.');
+        }
+
         Schema::table('feature_histories', function (Blueprint $table) {
             $table->dropForeign(['actor_id']);
         });
-
-        DB::table('feature_histories')->whereNull('actor_id')->delete();
 
         Schema::table('feature_histories', function (Blueprint $table) {
             $table->char('actor_id', 27)->nullable(false)->change();

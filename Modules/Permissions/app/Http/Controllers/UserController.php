@@ -6,6 +6,7 @@ namespace Modules\Permissions\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
@@ -29,6 +30,7 @@ class UserController extends Controller
      */
     public function index(Request $request)
     {
+        Gate::authorize('viewAny', User::class);
         $search = $request->input('search');
 
         $users = User::with('roles', 'permissions')
@@ -44,6 +46,11 @@ class UserController extends Controller
             'users' => SystemUserResource::collection($users)->toArray($request),
             'allRoles' => Role::orderBy('name')->get(['id', 'name']),
             'filters' => ['search' => $search],
+            'can' => [
+                'create' => $request->user()->can('create', User::class),
+                'delete' => $request->user()->can('delete', $request->user()),
+                'assignAccess' => $request->user()->can('assignAccess', User::class),
+            ],
         ]);
     }
 
@@ -81,6 +88,7 @@ class UserController extends Controller
      */
     public function show(Request $request, User $user)
     {
+        Gate::authorize('view', $user);
         $user->load(['roles.permissions', 'permissions']);
 
         if ($request->wantsJson()) {
@@ -91,6 +99,7 @@ class UserController extends Controller
             'user' => (new UserProfileResource($user))->toArray($request),
             'allRoles' => Role::orderBy('name')->get(['id', 'name']),
             'allPermissions' => Permission::orderBy('name')->get(['id', 'name']),
+            'can' => ['assignAccess' => $request->user()->can('assignAccess', User::class)],
         ]);
     }
 
@@ -161,6 +170,7 @@ class UserController extends Controller
      */
     public function destroy(Request $request, User $user)
     {
+        Gate::authorize('delete', $user);
         if ($user->isLastActiveAdmin()) {
             return $this->lastAdminResponse($request);
         }
@@ -180,6 +190,7 @@ class UserController extends Controller
      */
     public function activities(Request $request, User $user, UserActivityService $activityService)
     {
+        Gate::authorize('view', $user);
         $perPage = min(max($request->integer('per_page', 20), 1), 100);
 
         $activities = $activityService->getUserActivities($user, $perPage);

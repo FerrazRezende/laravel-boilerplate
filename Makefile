@@ -17,14 +17,19 @@ down: ## Stop all containers
 build: ## Build Docker images
 	docker compose build
 
-setup: ## Full setup (build, up, install dependencies, migrate)
+setup: ## Full setup for a clean clone: .env, images, vendor, key, database, bucket, assets
+	@test -f .env || cp .env.example .env
 	docker compose build
+	docker compose run --rm --no-deps app composer install
+	@grep -q '^APP_KEY=.\+' .env || docker compose run --rm --no-deps app php artisan key:generate
 	docker compose up -d
-	docker compose exec app composer install
-	docker compose exec app php artisan key:generate
-	docker compose exec app php artisan migrate
-	docker compose exec $(RUN_AS) app npm install
-	docker compose exec $(RUN_AS) app npm run build
+	docker compose exec app php artisan migrate --seed
+	docker compose exec app php artisan storage:init
+	docker compose exec app npm install
+	docker compose exec app npm run build
+	@echo
+	@echo "Ready: http://localhost:$$(grep '^APP_PORT=' .env | cut -d= -f2)"
+	@echo "Dev admin: admin@boilerplate.com / password (created by the seeders, local only)"
 
 shell: ## Open a bash shell in the app container
 	docker compose exec app bash
@@ -41,14 +46,15 @@ migrate-fresh: ## Fresh migrate with seeds
 seed: ## Run database seeders
 	docker compose exec app php artisan db:seed
 
-octane-reload: ## Reload Octane workers so PHP changes take effect
+octane-reload: ## Reload Octane and Reverb so PHP changes take effect
 	docker compose exec app php artisan octane:reload
+	docker compose exec reverb php artisan reverb:restart
 
 octane-status: ## Show whether the Octane server is running
 	docker compose exec app php artisan octane:status
 
-horizon: ## Start Horizon (queue supervisor)
-	docker compose exec app php artisan horizon
+horizon: ## Follow the Horizon container's logs (compose already runs it)
+	docker compose logs -f horizon
 
 horizon-status: ## Show Horizon's current status
 	docker compose exec app php artisan horizon:status
@@ -68,24 +74,26 @@ ps: ## List running containers
 test: ## Run PHPUnit tests
 	docker compose exec app php artisan test
 
-pint: ## Run Laravel Pint code style fixer
-	docker compose exec app ./vendor/bin/pint
+pint: ## Run Pint on the files you changed (usage: make pint args="app/Foo.php Modules/X")
+	@test -n "$(args)" || { echo 'Pass the paths you changed: make pint args="app/Foo.php"'; exit 1; }
+	docker compose exec app ./vendor/bin/pint $(args)
 
 mvc-verify: ## Flatten a throwaway copy (--mvc flavour) and run its full suite
 	@rm -rf /tmp/mvc-verify
 	@mkdir -p /tmp/mvc-verify
 	@rsync -a --exclude node_modules --exclude .git --exclude public/build \
 		--exclude bootstrap/ssr --exclude bootstrap/cache ./ /tmp/mvc-verify/
-	@docker run --rm -v /tmp/mvc-verify:/var/www/html -w /var/www/html \
-		$$(docker compose config --images app | head -1) php scripts/to-mvc.php
-	@docker run --rm -v /tmp/mvc-verify:/var/www/html -w /var/www/html \
-		$$(docker compose config --images app | head -1) composer remove nwidart/laravel-modules --no-interaction
-	@docker run --rm --network $$(docker compose ps --format '{{.Networks}}' app | head -1) \
+	@mkdir -p /tmp/mvc-verify/bootstrap/cache
+	@docker run --rm $(RUN_AS) -e HOME=/tmp -v /tmp/mvc-verify:/var/www/html -w /var/www/html \
+		$$(docker inspect --format '{{.Config.Image}}' $$(docker compose ps -q app)) php scripts/to-mvc.php
+	@docker run --rm $(RUN_AS) -e HOME=/tmp -v /tmp/mvc-verify:/var/www/html -w /var/www/html \
+		$$(docker inspect --format '{{.Config.Image}}' $$(docker compose ps -q app)) composer remove nwidart/laravel-modules --no-interaction
+	@docker run --rm $(RUN_AS) -e HOME=/tmp --network $$(docker compose ps --format '{{.Networks}}' app | head -1) \
 		-v /tmp/mvc-verify:/var/www/html -w /var/www/html \
-		$$(docker compose config --images app | head -1) php artisan test
-	@docker run --rm -v /tmp/mvc-verify:/var/www/html -w /var/www/html \
-		$$(docker compose config --images app | head -1) vendor/bin/pint --test
+		$$(docker inspect --format '{{.Config.Image}}' $$(docker compose ps -q app)) php artisan test
+	@docker run --rm $(RUN_AS) -e HOME=/tmp -v /tmp/mvc-verify:/var/www/html -w /var/www/html \
+		$$(docker inspect --format '{{.Config.Image}}' $$(docker compose ps -q app)) vendor/bin/pint --test
 
-dev: ## Start dev environment and run dev script
+dev: ## Start the stack and follow its logs (server, horizon, vite and reverb are compose services)
 	docker compose up -d
-	docker compose exec app bash -c "composer run-script dev"
+	docker compose logs -f

@@ -2,7 +2,7 @@
 import { router } from '@inertiajs/vue3';
 import { Button } from '@/components/ui/button';
 import { __ } from '@/composables/useLang';
-import { AlertTriangle, LogOut } from 'lucide-vue-next';
+import { AlertTriangle, LogOut } from '@lucide/vue';
 
 defineProps<{
     userName: string;

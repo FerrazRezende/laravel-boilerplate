@@ -18,6 +18,7 @@ import { useToast } from '@/composables/useToast';
 
 defineProps<{
     features: FeatureCollection;
+    can: { update: boolean };
 }>();
 
 const toggling = ref<string | null>(null);
@@ -105,7 +106,7 @@ const getStrategyBadgeVariant = (strategy: string): 'default' | 'secondary' | 'o
                         <TableCell>
                             <Switch
                                 :model-value="feature.is_active"
-                                :disabled="toggling === feature.name"
+                                :disabled="!can.update || toggling === feature.name"
                                 @update:model-value="toggleFeature(feature.name, feature.is_active)"
                             />
                         </TableCell>

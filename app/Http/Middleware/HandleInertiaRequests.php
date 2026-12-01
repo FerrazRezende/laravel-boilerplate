@@ -84,7 +84,8 @@ class HandleInertiaRequests extends Middleware
             'activeFeatures' => $activeFeatures,
             // Visitor-facing, so it cannot come from activeFeatures: those are
             // resolved per user and a guest has none. (Ai module)
-            'aiEnabled' => filled(config('ai.providers.'.config('ai.default').'.key')),
+            'aiEnabled' => filled(config('ai.providers.'.config('ai.default').'.key'))
+                && ($user ? in_array('ai', $activeFeatures, true) : app(FeatureFlagService::class)->resolveForGuest('ai')),
             'userPermissions' => $userPermissions,
             'userStatus' => $userStatus,
             'impersonating' => $impersonating,

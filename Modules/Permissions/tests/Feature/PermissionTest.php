@@ -47,7 +47,7 @@ class PermissionTest extends TestCase
 
         // Worth pinning: a policy that checks a permission nobody seeded raises
         // PermissionDoesNotExist, so the user gets a 500 instead of a 403. Every
-        // permission a policy names must exist in RolePermissionSeeder.
+        // permission a policy names must exist in RolePermissionSeeder (which the roles migration runs).
         $this->expectException(PermissionDoesNotExist::class);
 
         $user->checkPermission('posts.publish');
@@ -122,15 +122,16 @@ class PermissionTest extends TestCase
             ->assertInertia(fn ($page) => $page->where('userPermissions', ['posts.view']));
     }
 
-    public function test_system_area_is_closed_to_non_admins(): void
+    public function test_system_screens_follow_the_permission_not_is_admin(): void
     {
         $user = User::factory()->create(['is_admin' => false]);
         $this->grant($user, 'users.view', 'users.edit', 'users.delete');
 
-        // Holding every users.* permission is still not enough: /system is
-        // gated on is_admin, not on RBAC.
-        foreach (['/system/users', '/system/features', '/system/permissions'] as $url) {
-            $this->actingAs($user)->get($url)->assertForbidden();
+        $this->actingAs($user)->get('/system/users')->assertOk();
+
+        // Holding users.* says nothing about the other screens.
+        foreach (['/system/features', '/system/permissions'] as $url) {
+            $this->actingAs($user)->get($url)->assertNotFound();
         }
     }
 

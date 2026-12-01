@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Modules\Permissions\Database\Seeders;
 
 use Illuminate\Database\Seeder;
-use Modules\Identity\Models\User;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
@@ -16,6 +15,7 @@ class RolePermissionSeeder extends Seeder
      *
      * Add your application-specific permissions to the $permissions array below.
      * The boilerplate creates default "Full Access" and "Read Only" roles.
+     * Safe to run repeatedly: a migration calls it, so it is not optional data.
      */
     public function run(): void
     {
@@ -27,6 +27,11 @@ class RolePermissionSeeder extends Seeder
             'users.create',
             'users.edit',
             'users.delete',
+            // Roles: reading can be delegated, writing is admin-only (RolePolicy)
+            'roles.view',
+            // Feature flags screen
+            'features.view',
+            'features.edit',
         ];
 
         // Create permissions
@@ -46,8 +51,8 @@ class RolePermissionSeeder extends Seeder
         // Assign all permissions to the role
         $fullAccessRole->syncPermissions(Permission::all());
 
-        $this->command->info('Created '.count($permissions).' permissions.');
-        $this->command->info('Created "Full Access" role with all permissions.');
+        $this->command?->info('Created '.count($permissions).' permissions.');
+        $this->command?->info('Created "Full Access" role with all permissions.');
 
         // Create "Read Only" role with view permissions only
         $readOnlyRole = Role::firstOrCreate(
@@ -59,15 +64,6 @@ class RolePermissionSeeder extends Seeder
         $viewPermissions = Permission::where('name', 'like', '%.view')->get();
         $readOnlyRole->syncPermissions($viewPermissions);
 
-        $this->command->info('Created "Read Only" role with view permissions.');
-        $this->command->info('Assigning "Read Only" role to regular users...');
-
-        // Assign "Read Only" role to non-admin users
-        $nonAdminUsers = User::where('is_admin', false)->get();
-        foreach ($nonAdminUsers as $user) {
-            $user->assignRole('Read Only');
-        }
-
-        $this->command->info('Assigned "Read Only" role to '.$nonAdminUsers->count().' users.');
+        $this->command?->info('Created "Read Only" role with view permissions.');
     }
 }

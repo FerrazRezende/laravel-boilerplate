@@ -249,9 +249,22 @@ class FeatureFlagService
     }
 
     /**
-     * The users the rollout itself reaches, reading the setting once. Admins
-     * are counted only when the rollout reaches them: the admin exemption
-     * would otherwise inflate "N users selected" on the admin screen.
+     * Whether a visitor with no account sees the flag: only when it is on for
+     * everyone. A percentage or user list cannot name a guest.
+     */
+    public function resolveForGuest(string $featureName): bool
+    {
+        $setting = FeatureSetting::where('feature_name', $featureName)->first();
+
+        if (! $setting) {
+            return $this->isFeatureActiveByDefault($featureName);
+        }
+
+        return $setting->is_active && $setting->strategy === RolloutStrategyEnum::ALL;
+    }
+
+    /**
+     * The users the rollout itself reaches, reading the setting once.
      *
      * @param  Collection<int, User>  $users
      * @return Collection<int, User>
@@ -261,17 +274,14 @@ class FeatureFlagService
         $setting = FeatureSetting::where('feature_name', $featureName)->first();
 
         return $users
-            ->filter(fn (User $user) => $this->decide($featureName, $setting, $user, exemptAdmins: false))
+            ->filter(fn (User $user) => $this->decide($featureName, $setting, $user))
             ->values();
     }
 
-    private function decide(string $featureName, ?FeatureSetting $setting, User $user, bool $exemptAdmins = true): bool
+    // No admin exemption: a flag that is off is off for everyone, so an admin sees
+    // what the users see. Admin power is RBAC (Gate::before), not flags.
+    private function decide(string $featureName, ?FeatureSetting $setting, User $user): bool
     {
-        // God Admin always has access to all features
-        if ($exemptAdmins && $user->is_admin === true) {
-            return true;
-        }
-
         if (! $setting) {
             return $this->isFeatureActiveByDefault($featureName);
         }

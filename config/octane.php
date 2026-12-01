@@ -38,7 +38,7 @@ return [
     |
     */
 
-    'server' => env('OCTANE_SERVER', 'roadrunner'),
+    'server' => env('OCTANE_SERVER', 'swoole'),
 
     /*
     |--------------------------------------------------------------------------
@@ -219,7 +219,9 @@ return [
     |
     */
 
-    'max_execution_time' => 30,
+    // Matches php.ini and nginx's proxy_read_timeout. The AI chat streams for
+    // longer than the default 30 s and would be killed mid-answer.
+    'max_execution_time' => 300,
 
     /*
     |--------------------------------------------------------------------------
