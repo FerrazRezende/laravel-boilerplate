@@ -46,6 +46,7 @@ Route::middleware(['web', 'auth'])
         Route::put('/users/{user}/role', [UserController::class, 'updateRole'])->name('users.role.update');
         Route::post('/users/{user}/permissions', [UserController::class, 'syncPermissions'])->name('users.permissions.sync');
         Route::get('/users/{user}/activities', [UserController::class, 'activities'])->name('users.activities');
+        Route::post('/users/{user}/invitation', [UserController::class, 'resendInvitation'])->name('users.invitation');
         Route::post('/users/{user}/impersonate', [ImpersonateController::class, 'start'])->middleware('admin')->name('users.impersonate.start');
     });
 

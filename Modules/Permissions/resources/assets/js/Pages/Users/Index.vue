@@ -36,7 +36,10 @@ import {
     Trash2,
     Plus,
     Search,
+    Mail,
+    Copy,
 } from '@lucide/vue';
+import axios from 'axios';
 import UserAvatarWithStatus from '@modules/Presence/resources/assets/js/components/UserAvatarWithStatus.vue';
 import { useEchoChannels } from '@modules/Presence/resources/assets/js/composables/useEchoChannels';
 import { onlineUserIds } from '@modules/Presence/resources/assets/js/composables/useOnlinePresence';
@@ -65,7 +68,7 @@ interface Props {
     users?: User[];
     allRoles?: Role[];
     filters?: { search: string | null };
-    can: { create: boolean; delete: boolean; assignAccess: boolean };
+    can: { create: boolean; update: boolean; delete: boolean; assignAccess: boolean };
 }
 
 const props = defineProps<Props>();
@@ -198,6 +201,26 @@ const deactivateUser = (userId: number): void => {
         selectedUserName.value = user.name;
         selectedUserId.value = userId;
         showDeactivateDialog.value = true;
+    }
+};
+
+const sendingInvitation = ref<number | null>(null);
+
+const copyInvitation = async (user: User, send: boolean): Promise<void> => {
+    if (sendingInvitation.value !== null) {
+        return;
+    }
+
+    sendingInvitation.value = user.id;
+
+    try {
+        const { data } = await axios.post(route('system.users.invitation', user.id), { send });
+        await navigator.clipboard.writeText(data.url);
+        toast.success(send ? __('Invitation re-sent and link copied') : __('Invitation link copied'));
+    } catch {
+        toast.error(__('Error sending invitation. Please try again.'));
+    } finally {
+        sendingInvitation.value = null;
     }
 };
 
@@ -354,6 +377,26 @@ const getUserStatus = (userId: number): UserStatus => {
                                     @click="impersonate(user.id)"
                                 >
                                     <User class="w-4 h-4" />
+                                </Button>
+                                <Button
+                                    v-if="can.update"
+                                    variant="ghost"
+                                    size="icon"
+                                    :disabled="sendingInvitation === user.id"
+                                    :title="__('Resend invitation')"
+                                    @click="copyInvitation(user, true)"
+                                >
+                                    <Mail class="w-4 h-4" />
+                                </Button>
+                                <Button
+                                    v-if="can.update"
+                                    variant="ghost"
+                                    size="icon"
+                                    :disabled="sendingInvitation === user.id"
+                                    :title="__('Copy invitation link')"
+                                    @click="copyInvitation(user, false)"
+                                >
+                                    <Copy class="w-4 h-4" />
                                 </Button>
                                 <Button
                                     v-if="can.delete && !user.is_admin"

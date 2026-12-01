@@ -81,5 +81,10 @@
     "Activity Log": "Registro de atividade",
     "Schemas": "Schemas",
     "Tables": "Tabelas",
-    "Cannot impersonate a deactivated user.": "Não é possível impersonar um usuário desativado."
+    "Cannot impersonate a deactivated user.": "Não é possível impersonar um usuário desativado.",
+    "Resend invitation": "Reenviar convite",
+    "Copy invitation link": "Copiar link do convite",
+    "Invitation re-sent and link copied": "Convite reenviado e link copiado",
+    "Invitation link copied": "Link do convite copiado",
+    "Error sending invitation. Please try again.": "Erro ao enviar convite. Tente novamente."
 }

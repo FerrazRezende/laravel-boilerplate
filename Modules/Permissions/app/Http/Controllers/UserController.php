@@ -49,6 +49,7 @@ class UserController extends Controller
             'filters' => ['search' => $search],
             'can' => [
                 'create' => $request->user()->can('create', User::class),
+                'update' => $request->user()->can('update', $request->user()),
                 'delete' => $request->user()->can('delete', $request->user()),
                 'assignAccess' => $request->user()->can('assignAccess', User::class),
             ],
@@ -73,9 +74,9 @@ class UserController extends Controller
         }
 
         // The password above is random and never shared; the user sets their own
-        // through this link. Uses the reset broker's token but its own mail, so
-        // an invitation does not read as a "reset" for an account they never used.
-        $user->notify(new UserInvitation(Password::createToken($user)));
+        // through this link. The invitation broker keeps its own expiry instead
+        // of borrowing the 60-minute password reset one.
+        $this->issueInvitation($user, send: true);
 
         if ($request->wantsJson()) {
             return new SystemUserResource($user->load('roles', 'permissions'));
@@ -199,6 +200,24 @@ class UserController extends Controller
     }
 
     /**
+     * Re-send the invitation, or hand the admin a fresh link to deliver
+     * themselves when mail is down.
+     */
+    public function resendInvitation(Request $request, User $user)
+    {
+        Gate::authorize('update', $user);
+        $request->validate(['send' => ['nullable', 'boolean']]);
+
+        $url = $this->issueInvitation($user, $request->boolean('send', true));
+
+        if ($request->wantsJson()) {
+            return response()->json(['url' => $url]);
+        }
+
+        return redirect()->back()->with('invitation_url', $url);
+    }
+
+    /**
      * Get activities for the specified user.
      */
     public function activities(Request $request, User $user, UserActivityService $activityService)
@@ -215,6 +234,18 @@ class UserController extends Controller
             'per_page' => $activities->perPage(),
             'total' => $activities->total(),
         ]);
+    }
+
+    private function issueInvitation(User $user, bool $send): string
+    {
+        $token = Password::broker('invitations')->createToken($user);
+        $url = UserInvitation::url($token, $user->email);
+
+        if ($send) {
+            $user->notify(new UserInvitation($token));
+        }
+
+        return $url;
     }
 
     private function lastAdminResponse(Request $request)

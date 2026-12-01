@@ -6,10 +6,15 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Head, useForm } from '@inertiajs/vue3';
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
     email: string;
     token: string;
-}>();
+    submitUrl?: string;
+    heading?: string;
+}>(), {
+    submitUrl: () => route('password.store'),
+    heading: undefined,
+});
 
 const form = useForm({
     token: props.token,
@@ -19,7 +24,7 @@ const form = useForm({
 });
 
 const submit = () => {
-    form.post(route('password.store'), {
+    form.post(props.submitUrl, {
         onFinish: () => form.reset('password', 'password_confirmation'),
     });
 };
@@ -27,7 +32,11 @@ const submit = () => {
 
 <template>
     <GuestLayout>
-        <Head :title="__('Reset Password')" />
+        <Head :title="heading ?? __('Reset Password')" />
+
+        <h2 v-if="heading" class="mb-4 text-lg font-medium text-foreground">
+            {{ heading }}
+        </h2>
 
         <form @submit.prevent="submit" class="space-y-4">
             <div class="space-y-2">

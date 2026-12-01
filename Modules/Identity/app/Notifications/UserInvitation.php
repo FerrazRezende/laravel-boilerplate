@@ -5,12 +5,19 @@ declare(strict_types=1);
 namespace Modules\Identity\Notifications;
 
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class UserInvitation extends Notification
+class UserInvitation extends Notification implements ShouldQueue
 {
     use Queueable;
+
+    /** Mail outages are temporary; a few spaced retries are enough. */
+    public int $tries = 3;
+
+    /** @var list<int> */
+    public array $backoff = [60, 300, 900];
 
     public function __construct(private readonly string $token) {}
 
@@ -24,11 +31,7 @@ class UserInvitation extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
-        $url = url(route('password.reset', [
-            'token' => $this->token,
-            'email' => $notifiable->getEmailForPasswordReset(),
-        ], false));
-
+        $url = self::url($this->token, $notifiable->getEmailForPasswordReset());
         $appName = config('app.name');
 
         return (new MailMessage)
@@ -37,7 +40,15 @@ class UserInvitation extends Notification
                 'name' => $notifiable->name,
                 'appName' => $appName,
                 'url' => $url,
-                'expires' => config('auth.passwords.'.config('auth.defaults.passwords').'.expire'),
+                'expires' => config('auth.passwords.invitations.expire'),
             ]);
+    }
+
+    public static function url(string $token, string $email): string
+    {
+        return url(route('invitation.accept', [
+            'token' => $token,
+            'email' => $email,
+        ], false));
     }
 }

@@ -5,6 +5,7 @@ use Modules\Identity\Http\Controllers\AuthenticatedSessionController;
 use Modules\Identity\Http\Controllers\ConfirmablePasswordController;
 use Modules\Identity\Http\Controllers\EmailVerificationNotificationController;
 use Modules\Identity\Http\Controllers\EmailVerificationPromptController;
+use Modules\Identity\Http\Controllers\InvitationController;
 use Modules\Identity\Http\Controllers\NewPasswordController;
 use Modules\Identity\Http\Controllers\PasswordController;
 use Modules\Identity\Http\Controllers\PasswordResetLinkController;
@@ -38,6 +39,14 @@ Route::middleware('guest')->group(function () {
     Route::post('reset-password', [NewPasswordController::class, 'store'])
         ->name('password.store');
 });
+
+// Deliberately not guest-only: an invitation has to reach the invitee whether
+// they are signed out, signed in as themselves, or signed in as someone else.
+Route::get('invitation/{token}', [InvitationController::class, 'show'])
+    ->name('invitation.accept');
+
+Route::post('invitation', [InvitationController::class, 'store'])
+    ->name('invitation.store');
 
 Route::middleware('auth')->group(function () {
     Route::get('verify-email', EmailVerificationPromptController::class)
