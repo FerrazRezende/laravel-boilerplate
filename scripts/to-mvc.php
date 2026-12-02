@@ -202,6 +202,16 @@ function splitRoutesFile(string $file): array
 
 // ---------------------------------------------------------------- preflight
 
+// A module's provider may hold one register() that only tags its mobile
+// contributors; the provider is dropped below, so that tagging is carried over
+// to AppServiceProvider instead of being lost.
+const MOBILE_REGISTER = '/^    public function register\(\): void\n    \{\n        parent::register\(\);\n\n        \$this->app->tag\(\w+::class, MobileSessionContributor::class\);\n    \}\n/m';
+
+function withoutMobileRegister(string $source): string
+{
+    return preg_replace(MOBILE_REGISTER, '', $source);
+}
+
 if (! is_dir('Modules')) {
     fail('não existe Modules/ aqui — este projeto já é plano.');
 }
@@ -238,7 +248,7 @@ foreach ($modules as $module) {
         $hasBehaviour = $name !== 'RouteServiceProvider.php'
             && $name !== 'EventServiceProvider.php'
             && $module !== 'FeatureFlags'
-            && preg_match('/^\s*(public|protected) function (boot|register)\(/m', file_get_contents($provider)) === 1;
+            && preg_match('/^\s*(public|protected) function (boot|register)\(/m', withoutMobileRegister(file_get_contents($provider))) === 1;
 
         if (! in_array($name, $known, true) || $hasBehaviour) {
             fail("{$provider} tem comportamento que o to-mvc descartaria (provider fora do padrão, ou boot()/register() com código). Mova a lógica para app/Providers e trate-a aqui.");
@@ -365,6 +375,31 @@ PHP, <<<'PHP'
     ];
 PHP);
 
+step('levando os contributors do mobile para o AppServiceProvider');
+
+// FeatureFlags keeps its provider (now FeatureServiceProvider) with the tagging inside.
+$contributorUses = [];
+foreach (array_diff($modules, ['FeatureFlags']) as $module) {
+    $provider = "Modules/{$module}/app/Providers/{$module}ServiceProvider.php";
+
+    if (preg_match_all('/->tag\((\w+)::class, MobileSessionContributor::class\)/', file_get_contents($provider), $found)) {
+        foreach ($found[1] as $class) {
+            $contributorUses[] = "Modules\\{$module}\\Mobile\\{$class}";
+        }
+    }
+}
+
+if ($contributorUses !== []) {
+    replaceOrFail('app/Providers/AppServiceProvider.php', 'use App\Http\Controllers\Api\V1\MeController;', "use App\Http\Controllers\Api\V1\MeController;\nuse ".implode(";\nuse ", $contributorUses).';');
+    replaceOrFail(
+        'app/Providers/AppServiceProvider.php',
+        '            ->giveTagged(MobileSessionContributor::class);',
+        "            ->giveTagged(MobileSessionContributor::class);\n\n        \$this->app->tag(["
+            .implode(', ', array_map(fn ($use) => substr($use, strrpos($use, '\\') + 1).'::class', $contributorUses))
+            .'], MobileSessionContributor::class);',
+    );
+}
+
 foreach ($modules as $module) {
     rmrf("Modules/{$module}/app/Providers");
 }
@@ -483,6 +518,36 @@ step('movendo os testes para tests/');
 
 foreach ($modules as $module) {
     moveInto("Modules/{$module}/tests", 'tests');
+}
+
+step('movendo as fatias do mobile para mobile/src/features/');
+
+// Each slice keeps its folder layout; only the shell's references to the module
+// layer are rewritten, so the flat shell finds slices under its own src/.
+foreach ($modules as $module) {
+    moveInto("Modules/{$module}/mobile", 'mobile/src/features/'.strtolower($module));
+}
+
+if (is_dir('mobile')) {
+    replaceOrFail('mobile/src/app/router.ts', "'@modules/*/mobile/routes.ts'", "'@/features/*/routes.ts'");
+    replaceOrFail('mobile/src/app/router.ts', 'shipping Modules/<Name>/mobile/routes.ts', 'shipping features/<name>/routes.ts');
+    replaceOrFail('mobile/src/lib/i18n.ts', "['../../../lang/*.json', '../../../Modules/*/lang/*.json']", "'../../../lang/*.json'");
+    replaceOrFail('mobile/src/style.css', "@source \"../../Modules/*/mobile/**/*.{vue,ts}\";\n", '');
+    replaceOrFail('mobile/vite.config.ts', "            '@modules': path.resolve(import.meta.dirname, '../Modules'),\n", '');
+    replaceOrFail('mobile/vite.config.ts', <<<'TS'
+    // Module slices live outside mobile/, so the dev server must be allowed to read them.
+    server: { fs: { allow: ['..'] } },
+
+TS, '');
+    replaceOrFail('mobile/vite.config.ts', <<<'TS'
+        // Slices live outside mobile/, where the root's node_modules (with its own
+        // Vue) would win; this pins every import to the copy installed here.
+        dedupe: ['vue', 'vue-router', '@vueuse/core', 'reka-ui'],
+
+TS, '');
+    replaceOrFail('mobile/tsconfig.json', "            \"@/*\": [\"./src/*\"],\n            \"@modules/*\": [\"../Modules/*\"]\n", "            \"@/*\": [\"./src/*\"]\n");
+    replaceOrFail('mobile/tsconfig.json', '"include": ["src", "../Modules/*/mobile"]', '"include": ["src"]');
+    replaceOrFail('tests/Feature/TranslationCoverageTest.php', "            glob(base_path('Modules/*/mobile')) ?: [],\n", '');
 }
 
 step('movendo a config do FeatureFlags para config/features.php');

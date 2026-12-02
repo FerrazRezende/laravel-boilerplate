@@ -4,12 +4,15 @@
  * Removes an optional module from this project.
  *
  *     php scripts/remove-feature.php Observability
+ *     php scripts/remove-feature.php mobile
  *
  * Optional features ship enabled in this repo so they are developed, reviewed
  * and tested like everything else; the installer strips the ones you did not
  * ask for. Each optional module owns an `uninstall.php` next to its
  * `module.json` that undoes its own wiring into shared files — so adding a new
  * optional feature later means writing that file, with nothing central to edit.
+ * `mobile` is the one option that is not a module: it lives in mobile/ and
+ * carries its own uninstall.php there.
  *
  * Two phases: uninstall.php only queues edits and deletions (every needle is
  * checked against the file as it will be, in memory), and nothing touches the
@@ -83,16 +86,19 @@ function removeNow(string $path): void
     rmdir($path);
 }
 
-$name = $argv[1] ?? fail('uso: php scripts/remove-feature.php <Modulo>');
+$name = $argv[1] ?? fail('uso: php scripts/remove-feature.php <Modulo|mobile>');
 
-if (! is_dir("Modules/{$name}")) {
-    fail("não existe Modules/{$name} — já foi removido?");
+$isMobile = $name === 'mobile';
+$target = $isMobile ? 'mobile' : "Modules/{$name}";
+
+if (! is_dir($target)) {
+    fail("não existe {$target} — já foi removido?");
 }
 
-$uninstall = "Modules/{$name}/uninstall.php";
+$uninstall = "{$target}/uninstall.php";
 
 if (! is_file($uninstall)) {
-    fail("Modules/{$name} não tem uninstall.php, então não é um módulo opcional");
+    fail("{$target} não tem uninstall.php, então não é uma opção removível");
 }
 
 echo "\nRemovendo {$name}\n\n";
@@ -107,10 +113,10 @@ foreach ($pendingRemovals as $path) {
     removeNow($path);
 }
 
-step('apagando o módulo');
-removeNow("Modules/{$name}");
+step('apagando '.$target);
+removeNow($target);
 
-if (is_file('modules_statuses.json')) {
+if (! $isMobile && is_file('modules_statuses.json')) {
     $statuses = json_decode(file_get_contents('modules_statuses.json'), true, flags: JSON_THROW_ON_ERROR);
     unset($statuses[$name]);
     file_put_contents(
@@ -119,4 +125,6 @@ if (is_file('modules_statuses.json')) {
     );
 }
 
-echo "\nPronto. Rode composer dump-autoload.\n\n";
+echo $isMobile
+    ? "\nPronto. Rode composer remove laravel/sanctum.\n\n"
+    : "\nPronto. Rode composer dump-autoload.\n\n";

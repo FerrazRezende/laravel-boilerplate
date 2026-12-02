@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Contracts\MobileSessionContributor;
+use App\Http\Controllers\Api\V1\MeController;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
@@ -15,7 +17,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->when(MeController::class)
+            ->needs('$contributors')
+            ->giveTagged(MobileSessionContributor::class);
     }
 
     /**

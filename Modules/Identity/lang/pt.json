@@ -34,5 +34,6 @@
     "Your password has been set.": "Sua senha foi definida.",
     "You are signed in as :current. Sign out to accept the invitation for :email.": "Você está conectado como :current. Saia para aceitar o convite de :email.",
     "Info": "Informação",
-    "Signed out.": "Sessão encerrada."
+    "Signed out.": "Sessão encerrada.",
+    "Don't have an account?": "Não tem uma conta?"
 }

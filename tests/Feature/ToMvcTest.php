@@ -62,6 +62,8 @@ class ToMvcTest extends TestCase
             'without Ai' => [['Ai']],
             'without Observability' => [['Observability']],
             'without either' => [['Ai', 'Observability']],
+            'without mobile' => [['mobile']],
+            'without everything' => [['Ai', 'Observability', 'mobile']],
         ];
     }
 
@@ -85,9 +87,17 @@ class ToMvcTest extends TestCase
 
         $this->assertFileDoesNotExist("{$dir}/QUEUES.md");
 
+        if (in_array('mobile', $remove, true)) {
+            $this->assertFileDoesNotExist("{$dir}/routes/api-auth.php");
+            $this->assertFileDoesNotExist("{$dir}/mobile");
+
+            return;
+        }
+
         // The token API's routes would be dropped silently with the module.
         $this->assertFileExists("{$dir}/routes/api-auth.php");
         $this->assertStringContainsString("require base_path('routes/api-auth.php');", file_get_contents("{$dir}/bootstrap/app.php"));
+        $this->assertFileExists("{$dir}/mobile/src/features/identity/routes.ts");
     }
 
     protected function tearDown(): void
