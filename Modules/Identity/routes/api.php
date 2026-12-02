@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Middleware\SetLocaleMiddleware;
 use Illuminate\Support\Facades\Route;
 use Modules\Identity\Http\Controllers\Api\V1\AuthTokenController;
@@ -22,3 +23,7 @@ Route::middleware(['api', SetLocaleMiddleware::class])
             ->middleware(['auth:sanctum', 'active'])
             ->name('logout');
     });
+
+Route::middleware(['api', SetLocaleMiddleware::class, 'auth:sanctum', 'active'])
+    ->get('api/v1/me', MeController::class)
+    ->name('api.v1.me');

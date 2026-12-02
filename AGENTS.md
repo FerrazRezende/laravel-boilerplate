@@ -141,6 +141,19 @@ cannot carry one. Design record: `docs/adr/0001-mobile-bff-por-modulo.md`.
   404. `personal_access_tokens.tokenable_id` is a `char(27)` KSUID like `users.id`;
   the token's own id keeps Sanctum's `id()`.
 
+### Mobile session snapshot (`GET /api/v1/me`)
+
+One response carries everything the offline client caches (`user`, `permissions`,
+`features`), so it never mixes yesterday's permissions with today's flags. Each
+module owns its share and the core never imports a module's contributor.
+
+- Implement `App\Contracts\MobileSessionContributor` (`key()`, `payload(User)`)
+  in `Modules/<Name>/app/Mobile/` and register it in that module's service
+  provider: `$this->app->tag(MyContributor::class, MobileSessionContributor::class)`.
+- `MeController` collects every tagged contributor; a new module appears in the
+  snapshot without editing the core. `MeTest` pins `user`, `permissions` and
+  `features` to what `HandleInertiaRequests` shares with the web.
+
 ## Seeders
 
 **A seeder never runs in production.** `DatabaseSeeder` refuses to when
@@ -311,6 +324,16 @@ that undoes its own wiring into shared files, run by
 `scripts/remove-feature.php`; `RemoveFeatureTest` performs the real removal
 against a copy of the tree on every `php artisan test`, so wiring a module into
 a new shared file without updating its `uninstall.php` fails here.
+
+**Mobile is the one option that is not a module.** It lives in `mobile/` and
+carries its own `uninstall.php`, run as `scripts/remove-feature.php mobile` (the
+installer does it without `--mobile`, then `composer remove laravel/sanctum`).
+Slices and contributors go by convention (`Modules/*/mobile/`,
+`Modules/*/app/Mobile/`), so a module's mobile code needs no edit there; any
+other shared file it touches belongs in `mobile/uninstall.php`, and
+`RemoveFeatureTest` performs that removal too. Without the option the token API
+goes, and the public `/api/v1/features` API with it, because it authenticates by
+Sanctum token.
 
 Keep an optional module a **leaf**: nothing else may import it, its strings live
 in its own `lang/`, and it registers no global middleware. That is what keeps

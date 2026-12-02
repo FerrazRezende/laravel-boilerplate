@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Modules\FeatureFlags\Providers;
 
+use App\Contracts\MobileSessionContributor;
 use Illuminate\Support\Facades\Schema;
 use Laravel\Pennant\Feature;
 use Modules\FeatureFlags\Listeners\ForgetDeletedUserFeatures;
+use Modules\FeatureFlags\Mobile\FeaturesContributor;
 use Modules\FeatureFlags\Models\FeatureSetting;
 use Modules\FeatureFlags\Services\FeatureFlagService;
 use Modules\Identity\Models\User;
@@ -54,6 +56,13 @@ class FeatureFlagsServiceProvider extends ModuleServiceProvider
         $this->purgeCachedDefaults($definitions);
 
         User::deleted(fn (User $user) => $this->app->make(ForgetDeletedUserFeatures::class)->handle($user));
+    }
+
+    public function register(): void
+    {
+        parent::register();
+
+        $this->app->tag(FeaturesContributor::class, MobileSessionContributor::class);
     }
 
     /**

@@ -182,6 +182,8 @@ class TranslationCoverageTest extends TestCase
             [base_path('app'), base_path('resources'), base_path('routes'), base_path('database')],
             glob(base_path('Modules/*/app')) ?: [],
             glob(base_path('Modules/*/resources')) ?: [],
+            glob(base_path('Modules/*/mobile')) ?: [],
+            [base_path('mobile/src')],
         );
 
         $files = [];

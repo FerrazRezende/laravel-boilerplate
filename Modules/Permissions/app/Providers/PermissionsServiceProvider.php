@@ -2,7 +2,9 @@
 
 namespace Modules\Permissions\Providers;
 
+use App\Contracts\MobileSessionContributor;
 use Illuminate\Console\Scheduling\Schedule;
+use Modules\Permissions\Mobile\PermissionsContributor;
 use Nwidart\Modules\Support\ModuleServiceProvider;
 
 class PermissionsServiceProvider extends ModuleServiceProvider
@@ -33,6 +35,13 @@ class PermissionsServiceProvider extends ModuleServiceProvider
         EventServiceProvider::class,
         RouteServiceProvider::class,
     ];
+
+    public function register(): void
+    {
+        parent::register();
+
+        $this->app->tag(PermissionsContributor::class, MobileSessionContributor::class);
+    }
 
     /**
      * Define module schedules.
