@@ -150,6 +150,9 @@ module owns its share and the core never imports a module's contributor.
 - Implement `App\Contracts\MobileSessionContributor` (`key()`, `payload(User)`)
   in `Modules/<Name>/app/Mobile/` and register it in that module's service
   provider: `$this->app->tag(MyContributor::class, MobileSessionContributor::class)`.
+- The app caches the snapshot with vue-query, persisted to localStorage, so it opens
+  offline with the last one and refreshes on reconnect; a 401 with network clears
+  the token and the cache. See `mobile/README.md`.
 - `MeController` collects every tagged contributor; a new module appears in the
   snapshot without editing the core. `MeTest` pins `user`, `permissions` and
   `features` to what `HandleInertiaRequests` shares with the web.

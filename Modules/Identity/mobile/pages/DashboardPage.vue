@@ -1,29 +1,20 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ApiError } from '@/lib/api';
 import { __ } from '@/lib/i18n';
+import { clearCache } from '@/lib/query';
 import { clearToken } from '@/lib/token';
-import { fetchSession, logout, type Session } from '../api';
+import { logout } from '../api';
+import { useSession } from '../useSession';
 
 const router = useRouter();
-const session = ref<Session | null>(null);
-const failed = ref(false);
-
-onMounted(async () => {
-    try {
-        session.value = await fetchSession();
-    } catch (error) {
-        // A 401 is already handled by the shell, which sends the user to login.
-        failed.value = !(error instanceof ApiError && error.status === 401);
-    }
-});
+const { session, isLoading, failed, showingSavedData } = useSession();
 
 async function signOut() {
     await logout().catch(() => null);
     clearToken();
+    await clearCache();
     await router.push({ name: 'login' });
 }
 </script>
@@ -31,8 +22,9 @@ async function signOut() {
 <template>
     <main class="mx-auto flex min-h-screen max-w-md flex-col gap-4 p-4">
         <p v-if="failed" class="text-destructive text-sm">{{ __('Error') }}</p>
-        <p v-else-if="!session" class="text-muted-foreground text-sm">{{ __('Loading...') }}</p>
-        <template v-else>
+        <p v-else-if="isLoading" class="text-muted-foreground text-sm">{{ __('Loading...') }}</p>
+        <template v-else-if="session">
+            <p v-if="showingSavedData" class="text-muted-foreground bg-muted rounded-md p-2 text-sm">{{ __('Showing the last saved data.') }}</p>
             <Card>
                 <CardHeader>
                     <CardTitle>{{ __('Welcome, :name!', { name: session.user.name }) }}</CardTitle>
