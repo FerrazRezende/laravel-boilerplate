@@ -221,9 +221,9 @@ PHP, '        //');
 
 step('tirando as traduções do mobile');
 
-replaceOrFail('Modules/Identity/lang/en.json', ",\n    \"Signed out.\": \"Signed out.\",\n    \"Don't have an account?\": \"Don't have an account?\"");
-replaceOrFail('Modules/Identity/lang/pt.json', ",\n    \"Signed out.\": \"Sessão encerrada.\",\n    \"Don't have an account?\": \"Não tem uma conta?\"");
-replaceOrFail('Modules/Identity/lang/es.json', ",\n    \"Signed out.\": \"Sesión cerrada.\",\n    \"Don't have an account?\": \"¿No tienes una cuenta?\"");
+replaceOrFail('Modules/Identity/lang/en.json', ",\n    \"Signed out.\": \"Signed out.\",\n    \"Don't have an account?\": \"Don't have an account?\",\n    \"Showing the last saved data.\": \"Showing the last saved data.\"");
+replaceOrFail('Modules/Identity/lang/pt.json', ",\n    \"Signed out.\": \"Sessão encerrada.\",\n    \"Don't have an account?\": \"Não tem uma conta?\",\n    \"Showing the last saved data.\": \"Mostrando os últimos dados salvos.\"");
+replaceOrFail('Modules/Identity/lang/es.json', ",\n    \"Signed out.\": \"Sesión cerrada.\",\n    \"Don't have an account?\": \"¿No tienes una cuenta?\",\n    \"Showing the last saved data.\": \"Mostrando los últimos datos guardados.\"");
 
 step('tirando as seções do mobile do AGENTS.md');
 

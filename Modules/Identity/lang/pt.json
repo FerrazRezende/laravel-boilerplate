@@ -35,5 +35,6 @@
     "You are signed in as :current. Sign out to accept the invitation for :email.": "Você está conectado como :current. Saia para aceitar o convite de :email.",
     "Info": "Informação",
     "Signed out.": "Sessão encerrada.",
-    "Don't have an account?": "Não tem uma conta?"
+    "Don't have an account?": "Não tem uma conta?",
+    "Showing the last saved data.": "Mostrando os últimos dados salvos."
 }

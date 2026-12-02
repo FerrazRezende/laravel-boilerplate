@@ -529,6 +529,9 @@ foreach ($modules as $module) {
 }
 
 if (is_dir('mobile')) {
+    // It undoes wiring into the module layer, which no longer exists here.
+    rmrf('mobile/uninstall.php');
+
     replaceOrFail('mobile/src/app/router.ts', "'@modules/*/mobile/routes.ts'", "'@/features/*/routes.ts'");
     replaceOrFail('mobile/src/app/router.ts', 'shipping Modules/<Name>/mobile/routes.ts', 'shipping features/<name>/routes.ts');
     replaceOrFail('mobile/src/lib/i18n.ts', "['../../../lang/*.json', '../../../Modules/*/lang/*.json']", "'../../../lang/*.json'");
@@ -542,10 +545,14 @@ TS, '');
     replaceOrFail('mobile/vite.config.ts', <<<'TS'
         // Slices live outside mobile/, where the root's node_modules (with its own
         // Vue) would win; this pins every import to the copy installed here.
-        dedupe: ['vue', 'vue-router', '@vueuse/core', 'reka-ui'],
+        dedupe: ['vue', 'vue-router', '@vueuse/core', '@tanstack/vue-query', 'reka-ui'],
 
 TS, '');
     replaceOrFail('mobile/tsconfig.json', "            \"@/*\": [\"./src/*\"],\n            \"@modules/*\": [\"../Modules/*\"]\n", "            \"@/*\": [\"./src/*\"]\n");
+    replaceOrFail('mobile/vite.config.ts', <<<'TS'
+        // Slices keep their tests next to them, outside mobile/.
+        include: ['src/**/*.test.ts', '../Modules/*/mobile/**/*.test.ts'],
+TS, "        include: ['src/**/*.test.ts'],");
     replaceOrFail('mobile/tsconfig.json', '"include": ["src", "../Modules/*/mobile"]', '"include": ["src"]');
     replaceOrFail('tests/Feature/TranslationCoverageTest.php', "            glob(base_path('Modules/*/mobile')) ?: [],\n", '');
 }
