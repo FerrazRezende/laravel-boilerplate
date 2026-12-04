@@ -21,7 +21,13 @@ class ProfileInformationController extends Controller
      */
     public function edit(Request $request): Response
     {
-        return Inertia::render('Profile/Edit');
+        return Inertia::render('Profile/Edit', [
+            'devices' => $request->user()->tokens()->latest('id')->get()->map(fn ($token) => [
+                'id' => $token->id,
+                'name' => $token->name,
+                'last_used_at' => $token->last_used_at?->toIso8601String(),
+            ])->all(),
+        ]);
     }
 
     /**

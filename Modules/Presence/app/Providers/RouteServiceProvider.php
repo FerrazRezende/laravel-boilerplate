@@ -23,5 +23,8 @@ class RouteServiceProvider extends ServiceProvider
     public function map(): void
     {
         $this->loadRoutesFrom(module_path($this->name, '/routes/web.php'));
+
+        // Declares its own middleware and prefix, like the other modules' API routes.
+        $this->loadRoutesFrom(module_path($this->name, '/routes/api.php'));
     }
 }

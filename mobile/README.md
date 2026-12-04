@@ -38,6 +38,19 @@ foto e avisa que são dados salvos; ao voltar a rede, ela se atualiza sozinha. U
 401 com rede (token revogado ou expirado) apaga o token e esse cache e leva ao
 login. O offline é só de leitura.
 
+## Dispositivos, realtime e escritas na fila
+
+- `GET /api/v1/tokens` lista os dispositivos da conta (o atual vem com
+  `current: true`); `DELETE /api/v1/tokens/{id}` revoga um e `DELETE /api/v1/tokens`
+  revoga todos os outros. O servidor guarda no máximo 10 tokens por usuário e
+  apaga os mais antigos no login.
+- Canais privados e de presença se autorizam em `POST /api/v1/broadcasting/auth`
+  com o token no `Authorization: Bearer`, não com cookie.
+- Uma escrita enfileirada offline deve mandar um `Idempotency-Key` novo por
+  operação (um UUID) e reaproveitá-lo só ao repetir a mesma requisição: o servidor
+  responde a repetição com a primeira resposta, sem aplicar de novo. Hoje vale
+  para `PUT /api/v1/presence/status`.
+
 ## Empacotando com Tauri
 
 ```bash

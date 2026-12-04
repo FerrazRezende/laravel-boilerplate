@@ -16,6 +16,9 @@ use Modules\Identity\Models\User;
 
 class AuthTokenController extends Controller
 {
+    /** A lost phone should not leave an unbounded trail of live tokens; the oldest go first. */
+    private const MAX_TOKENS = 10;
+
     public function login(ApiLoginRequest $request): JsonResponse
     {
         $user = $request->authenticateWithoutSession();
@@ -47,6 +50,8 @@ class AuthTokenController extends Controller
     {
         $minutes = config('sanctum.expiration');
         $token = $user->createToken($deviceName, ['*'], $minutes ? now()->addMinutes((int) $minutes) : null);
+
+        $user->tokens()->whereKey($user->tokens()->latest('id')->pluck('id')->slice(self::MAX_TOKENS))->delete();
 
         return response()->json($this->payload($token), $status);
     }

@@ -21,5 +21,12 @@
     "Delete Account": "Eliminar cuenta",
     "Once your account is deleted, all of its resources and data will be permanently deleted. Before deleting your account, please download any data or information that you wish to retain.": "Una vez eliminada la cuenta, todos sus recursos y datos se borran permanentemente. Antes de eliminarla, descarga cualquier información que quieras conservar.",
     "Are you sure you want to delete your account?": "¿Seguro que quieres eliminar tu cuenta?",
-    "Once your account is deleted, all of its resources and data will be permanently deleted. Please enter your password to confirm you would like to permanently delete your account.": "Una vez eliminada la cuenta, todos sus recursos y datos se borran permanentemente. Escribe tu contraseña para confirmar la eliminación definitiva."
+    "Once your account is deleted, all of its resources and data will be permanently deleted. Please enter your password to confirm you would like to permanently delete your account.": "Una vez eliminada la cuenta, todos sus recursos y datos se borran permanentemente. Escribe tu contraseña para confirmar la eliminación definitiva.",
+    "Connected devices": "Dispositivos conectados",
+    "Apps signed in to your account with an access token. Revoke the ones you no longer use.": "Apps conectadas a tu cuenta con un token de acceso. Revoca las que ya no uses.",
+    "No connected devices.": "No hay dispositivos conectados.",
+    "Never used": "Nunca usado",
+    "Last used :date": "Último uso :date",
+    "Revoke": "Revocar",
+    "Revoke all": "Revocar todos"
 }

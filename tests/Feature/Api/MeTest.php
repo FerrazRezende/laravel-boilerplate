@@ -36,6 +36,7 @@ class MeTest extends TestCase
                 'user' => json_decode(json_encode($web['auth']['user']), true),
                 'permissions' => $web['userPermissions'],
                 'features' => $web['activeFeatures'],
+                'status' => $web['userStatus'],
             ]);
     }
 
