@@ -21,5 +21,12 @@
     "Delete Account": "Excluir conta",
     "Once your account is deleted, all of its resources and data will be permanently deleted. Before deleting your account, please download any data or information that you wish to retain.": "Depois que a conta for excluída, todos os recursos e dados dela são apagados permanentemente. Antes de excluir, baixe qualquer informação que queira guardar.",
     "Are you sure you want to delete your account?": "Tem certeza que deseja excluir sua conta?",
-    "Once your account is deleted, all of its resources and data will be permanently deleted. Please enter your password to confirm you would like to permanently delete your account.": "Depois que a conta for excluída, todos os recursos e dados dela são apagados permanentemente. Digite sua senha para confirmar a exclusão definitiva."
+    "Once your account is deleted, all of its resources and data will be permanently deleted. Please enter your password to confirm you would like to permanently delete your account.": "Depois que a conta for excluída, todos os recursos e dados dela são apagados permanentemente. Digite sua senha para confirmar a exclusão definitiva.",
+    "Connected devices": "Dispositivos conectados",
+    "Apps signed in to your account with an access token. Revoke the ones you no longer use.": "Apps conectados à sua conta com um token de acesso. Revogue os que você não usa mais.",
+    "No connected devices.": "Nenhum dispositivo conectado.",
+    "Never used": "Nunca usado",
+    "Last used :date": "Último uso :date",
+    "Revoke": "Revogar",
+    "Revoke all": "Revogar todos"
 }

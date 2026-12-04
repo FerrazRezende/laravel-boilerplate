@@ -2,7 +2,9 @@
 
 namespace Modules\Presence\Providers;
 
+use App\Contracts\MobileSessionContributor;
 use Illuminate\Console\Scheduling\Schedule;
+use Modules\Presence\Mobile\StatusContributor;
 use Nwidart\Modules\Support\ModuleServiceProvider;
 
 class PresenceServiceProvider extends ModuleServiceProvider
@@ -33,6 +35,13 @@ class PresenceServiceProvider extends ModuleServiceProvider
         EventServiceProvider::class,
         RouteServiceProvider::class,
     ];
+
+    public function register(): void
+    {
+        parent::register();
+
+        $this->app->tag(StatusContributor::class, MobileSessionContributor::class);
+    }
 
     /**
      * Define module schedules.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Route;
 use Modules\Profile\Http\Controllers\AvatarController;
 use Modules\Profile\Http\Controllers\LocaleController as ProfileLocaleController;
+use Modules\Profile\Http\Controllers\ProfileDevicesController;
 use Modules\Profile\Http\Controllers\ProfileInformationController;
 use Modules\Profile\Http\Controllers\ProfilePhotoController;
 
@@ -20,4 +21,9 @@ Route::middleware(['web', 'auth'])->group(function () {
         ->name('profile.photo.store');
     Route::delete('/profile/photo', [ProfilePhotoController::class, 'destroy'])
         ->name('profile.photo.destroy');
+    Route::delete('/profile/devices', [ProfileDevicesController::class, 'destroyAll'])
+        ->name('profile.devices.destroy-all');
+    Route::delete('/profile/devices/{token}', [ProfileDevicesController::class, 'destroy'])
+        ->whereNumber('token')
+        ->name('profile.devices.destroy');
 });

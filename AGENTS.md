@@ -141,6 +141,21 @@ cannot carry one. Design record: `docs/adr/0001-mobile-bff-por-modulo.md`.
   404. `personal_access_tokens.tokenable_id` is a `char(27)` KSUID like `users.id`;
   the token's own id keeps Sanctum's `id()`.
 
+### Devices, realtime and queued writes
+
+- `GET /api/v1/tokens` lists the caller's own tokens (`id`, `name`,
+  `last_used_at`, `created_at`, `current`); `DELETE /api/v1/tokens/{id}` revokes
+  one and `DELETE /api/v1/tokens` revokes every other. Someone else's id is a 404.
+  The web shows the same list under Profile → Connected devices.
+- A login keeps at most 10 tokens per user; the oldest are deleted first.
+- Private and presence channels authorise at `POST /api/v1/broadcasting/auth`
+  with the bearer token, running the same `routes/channels.php` callbacks as the web.
+- A write the client queues offline sends an `Idempotency-Key` header; route it
+  through the `idempotent` middleware and a retry replays the first answer
+  (`Idempotency-Replayed: true`) for 24 hours, per user. The key does not cover
+  the body, so a client must use a new key for a different payload.
+  `PUT /api/v1/presence/status` is the first route that uses it.
+
 ### Mobile session snapshot (`GET /api/v1/me`)
 
 One response carries everything the offline client caches (`user`, `permissions`,
